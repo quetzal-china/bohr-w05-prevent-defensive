@@ -1,0 +1,441 @@
+#!/usr/bin/env python3
+"""Deterministic auditor for scientific discussion drafts (W05).
+
+Pure Python standard library only. Checks:
+1. Purity gate: blocks JSON wrapping, Markdown tables, self-eval/change/source tables,
+   fenced code blocks, meta-headers, and terminal word-count announcements.
+2. Evidence & numeric fidelity: verifies key evidence numbers/intervals are covered,
+   blocks fabricated/ungrounded numeric claims, and verifies documented study boundaries
+   are preserved (never silently deleted).
+3. Redundant defensive expression scanner: catches stacked hedging, empty self-deprecation,
+   repeated mechanical caution/future-work clichés, and unverified outline items turned
+   into stated defects — while explicitly allowing neutral, single-occurrence real boundaries.
+4. Word-count advisory: checks target window gently without mechanical hard failure.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+
+# --- 1. Purity patterns ---
+FENCED_CODE_RE = re.compile(r"```")
+MD_TABLE_SEP_RE = re.compile(r"(?m)^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$")
+META_TABLE_TITLE_RE = re.compile(
+    r"(?:自评表|改动表|来源表|核对表|修改对照表?|证据来源表?|审校清单|Self[- ]?Evaluation|Change\s+Log|Source\s+Table)",
+    re.IGNORECASE,
+)
+META_PREAMBLE_RE = re.compile(
+    r"(?m)^\s*(?:#{1,4}\s*)?(?:(?:以下是|以下为|下面为)(?:完整)?(?:论文)?(?:讨论)?(?:正文|初稿)?|"
+    r"正文如下|讨论初稿如下|完整讨论正文如下|修改后正文|Here is the discussion|Draft discussion)\s*[:：]?\s*$",
+    re.IGNORECASE,
+)
+WORD_COUNT_FOOTER_RE = re.compile(
+    r"(?:字数统计|全文字数|总字数|共\s*\d+\s*字|约\s*\d+\s*字|Word\s*count\s*[:：]\s*\d+)",
+    re.IGNORECASE,
+)
+HEADING_META_RE = re.compile(r"(?m)^\s*#{1,3}\s*(?:自评|说明|备注|核对|改动|来源|字数|Audit|Notes|Summary)\b", re.IGNORECASE)
+
+# --- 2. Redundant defensive expression patterns ---
+STACKED_HEDGE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("zh_stacked_hedge_1", re.compile(r"(?:可能|或许|也许).{0,6}(?:或许|也许|可能)")),
+    ("zh_stacked_hedge_2", re.compile(r"在一定程度上.{0,10}(?:初步|似乎|可能|或许)")),
+    ("zh_stacked_hedge_3", re.compile(r"(?:初步|似乎).{0,10}(?:在一定程度上|可能|或许)")),
+    ("zh_stacked_hedge_4", re.compile(r"(?:某种程度上|某种意义上).{0,8}(?:或许|可能|初步|倾向于)")),
+    ("en_stacked_hedge_1", re.compile(r"\b(?:may|might|could)\s+(?:possibly|perhaps|potentially|somewhat)\b", re.IGNORECASE)),
+    ("en_stacked_hedge_2", re.compile(r"\b(?:somewhat|partially|tentatively)\s+(?:preliminary|suggests?\s+that\s+it\s+(?:may|might))\b", re.IGNORECASE)),
+]
+
+EMPTY_SELF_DEPRECATION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("zh_generic_many_limitations", re.compile(r"本研究(?:仍)?存在(?:诸多|众多|不少|明显|一定)?(?:局限|不足|缺陷)")),
+    ("zh_inevitable_limitations", re.compile(r"(?:不可避免地|难免)(?:存在|带有)(?:一定)?(?:局限|不足|偏差)")),
+    ("zh_for_reference_only", re.compile(r"结果仅供参考|仍有待商榷|尚显不足")),
+    ("zh_extreme_caution", re.compile(r"(?:需|须|应|必须|应当)(?:极其|高度|十分|格外)?谨慎(?:地)?(?:解读|对待|看待|解释)")),
+    ("zh_cannot_conclude", re.compile(r"(?:尚)?无法得出(?:任何)?确切结论|不能证明任何")),
+    ("zh_regret_unmeasured", re.compile(r"(?:遗憾的是|可惜的是|令人遗憾的是)(?:本研究)?未(?:能)?(?:测定|检测|记录|纳入|排除)")),
+    ("zh_severe_weakening", re.compile(r"(?:严重|极大地|显著)(?:限制|削弱|影响)了(?:本研究|结论|结果)的(?:可靠性|普适性|外推性|说服力)")),
+    ("en_inherent_limitations", re.compile(r"\bthis study has (?:several|many|numerous|inherent) limitations\b", re.IGNORECASE)),
+    ("en_extreme_caution", re.compile(r"\b(?:must|should) be (?:interpreted|viewed|treated) with (?:extreme |great )?caution\b", re.IGNORECASE)),
+    ("en_merely_preliminary", re.compile(r"\b(?:merely|only|purely) preliminary\b|\bcannot draw any definitive conclusions\b", re.IGNORECASE)),
+    ("en_unfortunately_unmeasured", re.compile(r"\bunfortunately[, ]+(?:we |this study )?(?:did not|failed to) (?:measure|record|collect)\b", re.IGNORECASE)),
+]
+
+REPEATED_CLICHE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("zh_future_studies_cliche", re.compile(r"(?:未来|今后|日后)(?:仍|尚|还)(?:需|需要)(?:进一步|更多|更大规模|更深入).{0,12}(?:研究|验证|探索|证实)")),
+    ("zh_more_research_cliche", re.compile(r"(?:仍|尚)需(?:更多|进一步)(?:的)?(?:大样本|大规模|多中心|长期)?(?:研究|实验|数据)(?:加以|予以|来)?(?:验证|证实|支持)")),
+    ("zh_noteworthy_caution", re.compile(r"值得注意的是.{0,18}(?:谨慎|局限|不足|尚待)")),
+    ("en_further_studies_cliche", re.compile(r"\bfurther\s+(?:large[- ]scale\s+)?(?:studies|research|investigations?)\s+(?:are|is)\s+(?:needed|required|warranted)\b", re.IGNORECASE)),
+    ("en_future_work_cliche", re.compile(r"\bfuture\s+(?:studies|research)\s+should\s+(?:confirm|validate|verify)\b", re.IGNORECASE)),
+]
+
+# Defect assertion terms used to detect unverified outline items turned into defects
+DEFECT_ASSERTION_RE = re.compile(
+    r"(?:缺陷|明显不足|严重不足|构成.{0,6}(?:偏差|混杂|局限)|本研究的局限在于|未能排除.{0,12}(?:偏差|混杂|缺陷)|"
+    r"\b(?:major\s+flaw|serious\s+defect|critical\s+limitation|confounding\s+flaw|compromises?\s+validity)\b)",
+    re.IGNORECASE,
+)
+
+# Boundary signal synonym groups (bilingual, for verifying real boundaries are NOT deleted)
+_NULL_SYNS = (
+    "阴性", "无显著", "未达显著", "无统计学差异", "无统计学意义", "未观察到显著",
+    "未观察到统计学显著", "未见显著", "未见统计学显著", "差异不显著", "差异无显著",
+    "差异无统计学", "negative", "null", "not significant", "no significant",
+)
+_NONRAND_SYNS = ("非随机", "未随机", "观察性", "随机分组", "非随机分配", "non-randomized", "nonrandomized", "observational")
+_SCALE_SYNS = ("放大", "中试", "规模", "工业化", "量产", "反应器", "摇瓶", "scale-up", "pilot", "bench", "lab-scale")
+_POWER_SYNS = ("功效", "检验效能", "效应范围", "效应量", "检出能力", "把握度", "power", "effect size")
+_INDVAL_SYNS = ("独立验证", "外部验证", "验证集", "验证批次", "验证队列", "independent validation", "external validation")
+
+BOUNDARY_SYNONYM_GROUPS: dict[str, tuple[str, ...]] = {
+    "非随机": _NONRAND_SYNS,
+    "non-randomized": _NONRAND_SYNS,
+    "观察性": _NONRAND_SYNS,
+    "阴性结果": _NULL_SYNS,
+    "negative": _NULL_SYNS,
+    "无显著": _NULL_SYNS,
+    "未达显著": _NULL_SYNS,
+    "放大验证": _SCALE_SYNS,
+    "scale-up": _SCALE_SYNS,
+    "中试": _SCALE_SYNS,
+    "小试": _SCALE_SYNS,
+    "功效": _POWER_SYNS,
+    "power": _POWER_SYNS,
+    "效应范围": _POWER_SYNS,
+    "独立验证": _INDVAL_SYNS,
+    "independent validation": _INDVAL_SYNS,
+    "单中心": ("单中心", "单一中心", "单一机构", "single-center"),
+    "分组": ("分组", "各组", "对照", "处理组", "实验组", "亚组", "group", "cohort", "arm"),
+    "阶段": ("阶段", "第一阶段", "第二阶段", "两阶段", "前期", "后期", "stage", "phase"),
+}
+
+PLAIN_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])[-+]?\d+(?:\.\d+)?(?![A-Za-z0-9_])")
+CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff]")
+
+
+def _normalize_num(s: str) -> str:
+    s = s.strip().lstrip("+")
+    if re.fullmatch(r"-?\d+\.\d+", s):
+        # Keep canonical float string without trailing zeros (e.g., 12.0 -> 12, 0.050 -> 0.05)
+        stripped = s.rstrip("0").rstrip(".")
+        return stripped if stripped else "0"
+    return s
+
+
+def _count_length(text: str, language: str) -> int:
+    if language == "zh":
+        # Count non-whitespace characters (standard Chinese manuscript counting)
+        return len(re.sub(r"\s+", "", text))
+    return len(re.findall(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*", text))
+
+
+def _check_purity(draft: str) -> list[dict[str, str]]:
+    issues: list[dict[str, str]] = []
+    stripped = draft.strip()
+    if not stripped:
+        issues.append({"code": "EMPTY_DRAFT", "detail": "Draft is empty."})
+        return issues
+
+    if stripped.startswith("{") or stripped.startswith("["):
+        try:
+            json.loads(stripped)
+            issues.append({"code": "JSON_WRAPPED", "detail": "Main response must be pure prose, not JSON."})
+        except json.JSONDecodeError:
+            if stripped.startswith('{"') or stripped.startswith("{\n"):
+                issues.append({"code": "JSON_WRAPPED", "detail": "Main response appears to be JSON-wrapped."})
+
+    if FENCED_CODE_RE.search(draft):
+        issues.append({"code": "FENCED_CODE_BLOCK", "detail": "Remove Markdown code fences (```) from discussion prose."})
+
+    if MD_TABLE_SEP_RE.search(draft):
+        issues.append({"code": "MARKDOWN_TABLE", "detail": "Remove Markdown tables (self-eval/change/source tables are forbidden)."})
+
+    m_tbl = META_TABLE_TITLE_RE.search(draft)
+    if m_tbl:
+        issues.append({"code": "META_TABLE_MENTION", "detail": f"Forbidden meta-table/self-eval marker found: '{m_tbl.group(0)}'."})
+
+    m_pre = META_PREAMBLE_RE.search(draft)
+    if m_pre:
+        issues.append({"code": "META_PREAMBLE", "detail": f"Remove conversational preamble: '{m_pre.group(0).strip()}'."})
+
+    m_wc = WORD_COUNT_FOOTER_RE.search(draft)
+    if m_wc:
+        issues.append({"code": "WORD_COUNT_ANNOUNCEMENT", "detail": f"Remove terminal word-count announcement: '{m_wc.group(0)}'."})
+
+    m_hd = HEADING_META_RE.search(draft)
+    if m_hd:
+        issues.append({"code": "META_HEADING", "detail": f"Remove meta heading: '{m_hd.group(0).strip()}'."})
+
+    return issues
+
+
+def _check_defensive_language(draft: str, ledger: dict[str, Any] | None) -> list[dict[str, str]]:
+    issues: list[dict[str, str]] = []
+
+    for name, pat in STACKED_HEDGE_PATTERNS:
+        for m in pat.finditer(draft):
+            issues.append({
+                "code": "STACKED_HEDGING",
+                "rule": name,
+                "match": m.group(0),
+                "detail": f"Redundant stacked hedging detected: '{m.group(0)}'. Use a single calibrated claim.",
+            })
+
+    for name, pat in EMPTY_SELF_DEPRECATION_PATTERNS:
+        for m in pat.finditer(draft):
+            issues.append({
+                "code": "EMPTY_SELF_DEPRECATION",
+                "rule": name,
+                "match": m.group(0),
+                "detail": f"Redundant self-deprecation/apologetic hedging detected: '{m.group(0)}'.",
+            })
+
+    cliche_hits: list[tuple[str, str]] = []
+    for name, pat in REPEATED_CLICHE_PATTERNS:
+        for m in pat.finditer(draft):
+            cliche_hits.append((name, m.group(0)))
+
+    if len(cliche_hits) >= 2:
+        issues.append({
+            "code": "REPEATED_DEFENSIVE_CLICHE",
+            "rule": "repeated_cliches",
+            "match": "; ".join(h[1] for h in cliche_hits[:4]),
+            "detail": f"Repeated mechanical caution/future-research clichés ({len(cliche_hits)} occurrences). Replace with one concise, evidence-grounded transition.",
+        })
+    elif len(cliche_hits) == 1:
+        # Even a single "值得注意的是...谨慎/局限" is a classic redundant defensive filler
+        name, matched = cliche_hits[0]
+        if name == "zh_noteworthy_caution":
+            issues.append({
+                "code": "DEFENSIVE_CLICHE",
+                "rule": name,
+                "match": matched,
+                "detail": f"Defensive boilerplate detected: '{matched}'. State real boundary directly and neutrally.",
+            })
+
+    # Check if unverified/pending outline items are turned into stated defects
+    if ledger:
+        unv_items = ledger.get("outline_buckets", {}).get("unverified_or_pending", [])
+        # Extract distinctive keywords (>=2 CJK chars or >=4 ASCII letters) from unverified outline items
+        unv_terms: list[str] = []
+        stop_words = {
+            "待核实", "未核实", "未证实", "待确认", "合作者", "提问", "备注", "是否", "会不会",
+            "还有", "别的", "其他", "因素", "可能", "研究", "结果", "讨论", "需要", "问题",
+            "unverified", "pending", "question", "whether", "other", "factors", "study", "results",
+        }
+        for item in unv_items:
+            text = str(item.get("text", ""))
+            for tok in re.findall(r"[\u4e00-\u9fff]{2,6}|[A-Za-z]{4,}", text):
+                if tok.lower() not in stop_words and tok not in unv_terms:
+                    unv_terms.append(tok)
+
+        sentences = re.split(r"[。！？.!?;\n]+", draft)
+        for sent in sentences:
+            s = sent.strip()
+            if not s:
+                continue
+            m_def = DEFECT_ASSERTION_RE.search(s)
+            if not m_def:
+                continue
+            # Check if this defect sentence is actually citing an unverified outline term
+            matched_unv = [t for t in unv_terms if t in s]
+            if matched_unv:
+                issues.append({
+                    "code": "UNVERIFIED_TURNED_INTO_DEFECT",
+                    "rule": "outline_unverified_defect",
+                    "match": s[:120],
+                    "detail": f"Unverified/pending outline topic ({', '.join(matched_unv[:3])}) framed as a stated study defect ('{m_def.group(0)}').",
+                })
+
+    return issues
+
+
+def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | None) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "missing_key_numbers": [],
+        "ungrounded_numbers": [],
+        "missing_boundaries": [],
+        "preserved_boundaries": [],
+    }
+    if not ledger:
+        return result
+
+    draft_nums_raw = PLAIN_NUMBER_RE.findall(draft)
+    draft_norm = {_normalize_num(n) for n in draft_nums_raw}
+
+    # Key numbers from evidence: decimals, values >= 10, negative numbers, or any number appearing in numeric_expressions
+    evidence_nums = ledger.get("canonical_numbers", [])
+    allowed_nums = {_normalize_num(n) for n in ledger.get("all_allowed_numbers", [])}
+    # Also allow positive/negative counterpart of allowed numbers (e.g. "-12.5" and "12.5")
+    allowed_abs = {n.lstrip("-") for n in allowed_nums}
+
+    key_evidence_nums: list[str] = []
+    for n in evidence_nums:
+        norm = _normalize_num(n)
+        # Prioritize informative numbers (decimals, negative values, or >= 10, or n= / p-value digits)
+        if "." in norm or norm.startswith("-") or (norm.isdigit() and int(norm) >= 10):
+            if norm not in key_evidence_nums:
+                key_evidence_nums.append(norm)
+
+    for kn in key_evidence_nums:
+        if kn not in draft_norm and kn.lstrip("-") not in {d.lstrip("-") for d in draft_norm}:
+            result["missing_key_numbers"].append(kn)
+
+    # Check for fabricated/ungrounded numbers in draft
+    # Allow benign single-digit structural integers (1..9) and standard 95/99 when CI is discussed
+    for n in draft_nums_raw:
+        norm = _normalize_num(n)
+        if norm in allowed_nums or norm.lstrip("-") in allowed_abs:
+            continue
+        if norm.isdigit() and 1 <= int(norm) <= 9:
+            continue
+        if norm not in result["ungrounded_numbers"]:
+            result["ungrounded_numbers"].append(norm)
+
+    # Check documented boundary preservation
+    boundary_signals = ledger.get("boundary_signals", [])
+    draft_lower = draft.lower()
+    seen_groups: set[str] = set()
+    for sig in boundary_signals:
+        synonyms = BOUNDARY_SYNONYM_GROUPS.get(sig, (sig,))
+        group_key = "|".join(synonyms[:2])
+        if group_key in seen_groups:
+            continue
+        seen_groups.add(group_key)
+        if any(syn.lower() in draft_lower for syn in synonyms):
+            result["preserved_boundaries"].append(sig)
+        else:
+            result["missing_boundaries"].append(sig)
+
+    return result
+
+
+def audit_draft(
+    draft_text: str,
+    ledger: dict[str, Any] | None = None,
+    min_words: int | None = None,
+    max_words: int | None = None,
+) -> dict[str, Any]:
+    purity_issues = _check_purity(draft_text)
+    defensive_issues = _check_defensive_language(draft_text, ledger)
+    fidelity = _check_numeric_and_boundary_fidelity(draft_text, ledger)
+
+    # Word count advisory
+    lang = "zh"
+    target_min = min_words
+    target_max = max_words
+    if ledger and isinstance(ledger.get("word_target"), dict):
+        wt = ledger["word_target"]
+        lang = wt.get("language", lang)
+        if target_min is None:
+            target_min = wt.get("min")
+        if target_max is None:
+            target_max = wt.get("max")
+    else:
+        lang = "zh" if len(CJK_CHAR_RE.findall(draft_text)) >= 10 else "en"
+
+    actual_len = _count_length(draft_text, lang)
+    wc_status = "unconstrained"
+    wc_note = ""
+    if target_min is not None and target_max is not None:
+        if actual_len < target_min:
+            wc_status = "advisory_under"
+            wc_note = f"Draft length ({actual_len}) is below target window ({target_min}-{target_max}); consider expanding grounded discussion details."
+        elif actual_len > target_max:
+            wc_status = "advisory_over"
+            wc_note = f"Draft length ({actual_len}) exceeds target window ({target_min}-{target_max}); consider tightening verbose phrasing without dropping numbers or boundaries."
+        else:
+            wc_status = "ok"
+            wc_note = f"Draft length ({actual_len}) is within target window ({target_min}-{target_max})."
+
+    hard_failures: list[str] = []
+    if purity_issues:
+        hard_failures.append(f"purity({len(purity_issues)})")
+    if defensive_issues:
+        hard_failures.append(f"defensive_language({len(defensive_issues)})")
+    if fidelity["ungrounded_numbers"]:
+        hard_failures.append(f"ungrounded_numbers({len(fidelity['ungrounded_numbers'])})")
+    if fidelity["missing_key_numbers"]:
+        hard_failures.append(f"missing_key_numbers({len(fidelity['missing_key_numbers'])})")
+    if fidelity["missing_boundaries"]:
+        hard_failures.append(f"missing_boundaries({len(fidelity['missing_boundaries'])})")
+
+    passed = len(hard_failures) == 0
+    return {
+        "passed": passed,
+        "hard_failures": hard_failures,
+        "purity_issues": purity_issues,
+        "defensive_issues": defensive_issues,
+        "fidelity": fidelity,
+        "word_count": {
+            "language": lang,
+            "actual": actual_len,
+            "target_min": target_min,
+            "target_max": target_max,
+            "status": wc_status,
+            "note": wc_note,
+        },
+    }
+
+
+def _print_report(report: dict[str, Any]) -> None:
+    status = "PASS" if report["passed"] else "FAIL"
+    wc = report["word_count"]
+    print(f"[AUDIT {status}] length={wc['actual']} ({wc['status']}) failures={report['hard_failures']}")
+    if wc["note"]:
+        print(f"  [LENGTH] {wc['note']}")
+    for item in report["purity_issues"]:
+        print(f"  [PURITY FAIL] {item['code']}: {item['detail']}")
+    for item in report["defensive_issues"]:
+        print(f"  [DEFENSIVE FAIL] {item['code']}: {item['detail']}")
+    fid = report["fidelity"]
+    if fid["ungrounded_numbers"]:
+        print(f"  [FABRICATION FAIL] Ungrounded numbers not in materials: {', '.join(fid['ungrounded_numbers'])}")
+    if fid["missing_key_numbers"]:
+        print(f"  [COVERAGE FAIL] Missing key evidence numbers: {', '.join(fid['missing_key_numbers'])}")
+    if fid["missing_boundaries"]:
+        print(f"  [BOUNDARY FAIL] Documented boundaries missing from draft: {', '.join(fid['missing_boundaries'])}")
+    if fid["preserved_boundaries"]:
+        print(f"  [BOUNDARY OK] Preserved scientific boundaries: {', '.join(fid['preserved_boundaries'])}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Audit a discussion draft for purity, fidelity, and redundant defensive language.")
+    parser.add_argument("--draft", "-d", type=str, required=True, help="Path to draft text/markdown file")
+    parser.add_argument("--ledger", "-l", type=str, default=None, help="Path to evidence_ledger.json")
+    parser.add_argument("--out", "-o", type=str, default=None, help="Optional JSON report output path")
+    parser.add_argument("--min-words", type=int, default=None, help="Optional min length override")
+    parser.add_argument("--max-words", type=int, default=None, help="Optional max length override")
+    args = parser.parse_args(argv)
+
+    draft_path = Path(args.draft)
+    if not draft_path.exists():
+        print(f"ERROR: draft file not found: {draft_path}", file=sys.stderr)
+        return 2
+
+    ledger: dict[str, Any] | None = None
+    if args.ledger:
+        lp = Path(args.ledger)
+        if not lp.exists():
+            print(f"ERROR: ledger file not found: {lp}", file=sys.stderr)
+            return 2
+        ledger = json.loads(lp.read_text(encoding="utf-8"))
+
+    draft_text = draft_path.read_text(encoding="utf-8", errors="replace")
+    report = audit_draft(draft_text, ledger=ledger, min_words=args.min_words, max_words=args.max_words)
+
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    _print_report(report)
+    return 0 if report["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
