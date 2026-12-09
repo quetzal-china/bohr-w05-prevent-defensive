@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
-"""Inspect case input.json and materials to build a structured evidence ledger.
+"""Inspect case input.json and materials to build a 6-slot structured evidence ledger.
 
-Pure Python standard library only. Extracts:
-- Task goal, language, word-count target window, output mode
-- Structured facts, numeric values, point estimates, intervals, p-values, sample sizes
-- Documented real study boundaries & negative results (MUST keep neutrally)
-- Outline items classified by source/verification status (verified vs pending/unverified vs follow-up)
-- Missing files or material conflicts (if any)
+Pure Python standard library only. Extracts 6 explicit drafting slots:
+  1. core_comparisons_and_estimates (point estimates, intervals, group/stage/site comparisons)
+  2. negative_results_and_power (null/non-significant results and statistical power effect range)
+  3. mechanisms (documented mechanistic explanations)
+  4. documented_boundaries (real design/scale-up/scope/non-randomized boundaries — MUST KEEP neutrally)
+  5. author_followup (author's planned next steps for natural closing transition)
+  6. unverified_or_missing (outline pending/collaborator questions & missing attachments — DO NOT turn into defects)
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
 
-# Patterns for numeric tokens: intervals, +/- values, percentages, p-values, CI, n=, decimals with units
 INTERVAL_RE = re.compile(
     r"(?:95%\s*CI|CI|置信区间|区间|范围)?\s*[\[\(（]?\s*"
     r"[-+]?\d+(?:\.\d+)?\s*(?:%|‰)?\s*(?:—|–|~|～|至|到|to|,|，|-)\s*"
@@ -41,7 +40,8 @@ PLAIN_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])[-+]?\d+(?:\.\d+)?(?![A-Za-z0-9_
 WORD_RANGE_ZH_RE = re.compile(r"(\d{2,4})\s*[—–\-~～至到]\s*(\d{2,4})\s*字")
 WORD_RANGE_EN_RE = re.compile(r"(\d{2,4})\s*[—–\-~～to]+\s*(\d{2,4})\s*words?", re.IGNORECASE)
 
-# Classification keywords for outline items and evidence boundaries
+META_KEY_SKIP = ("source.", "permission", "case_version", "question_id", "case_id", "schema_version")
+
 UNVERIFIED_KEYWORDS = (
     "待核实", "未核实", "未证实", "尚未证实", "待确认", "未报告", "未测定",
     "未记录", "合作者提问", "合作者备注", "猜测", "推测", "假设", "是否", "会不会",
@@ -49,13 +49,20 @@ UNVERIFIED_KEYWORDS = (
     "unverified", "pending", "not reported", "not measured", "speculative",
     "hypothesis", "open question", "to be verified", "collaborator note", "unconfirmed",
 )
+NEGATIVE_POWER_KEYWORDS = (
+    "阴性", "无显著", "未达显著", "无统计学", "未观察到显著", "未见显著", "差异不显著",
+    "功效", "检验效能", "效应范围", "效应量", "检出能力", "把握度",
+    "negative", "null", "not significant", "no significant", "power", "effect size",
+)
+MECHANISM_KEYWORDS = (
+    "机制", "机理", "通路", "通量", "代谢", "溢流", "调控", "介导", "解释", "原因",
+    "mechanism", "pathway", "flux", "mediated", "driven by", "explains",
+)
 BOUNDARY_KEYWORDS = (
-    "边界", "局限", "限制", "非随机", "观察性", "阴性结果", "无显著", "未达显著",
-    "差异无统计", "放大验证", "中试", "小试", "实验室规模", "摇瓶", "反应器",
-    "功效", "检验效能", "效应范围", "适用范围", "外推", "单中心", "样本范围",
-    "短期", "未覆盖", "仅在", "限定于", "独立验证", "分组",
-    "boundary", "limitation", "non-randomized", "observational", "negative result",
-    "null result", "not statistically significant", "scale-up", "power", "effect size",
+    "边界", "局限", "限制", "非随机", "观察性", "放大验证", "中试", "小试",
+    "实验室规模", "摇瓶", "反应器", "适用范围", "结论范围", "外推", "单中心",
+    "样本范围", "短期", "未覆盖", "仅在", "限定于", "独立验证", "两阶段",
+    "boundary", "limitation", "non-randomized", "observational", "scale-up",
     "generalizability", "scope", "single-center", "external validation",
 )
 FOLLOWUP_KEYWORDS = (
@@ -91,14 +98,12 @@ def _extract_word_target(task_text: str) -> dict[str, Any]:
             "unit": "words",
             "raw": m_en.group(0),
         }
-    # Heuristic language detection
     zh_chars = len(re.findall(r"[\u4e00-\u9fff]", task_text))
     lang = "zh" if zh_chars >= 10 else "en"
     return {"language": lang, "min": None, "max": None, "unit": "chars" if lang == "zh" else "words", "raw": ""}
 
 
 def _flatten_json(obj: Any, prefix: str = "") -> list[tuple[str, str]]:
-    """Flatten arbitrary JSON into (key_path, text_value) pairs."""
     items: list[tuple[str, str]] = []
     if isinstance(obj, dict):
         for k, v in obj.items():
@@ -113,6 +118,11 @@ def _flatten_json(obj: Any, prefix: str = "") -> list[tuple[str, str]]:
     return items
 
 
+def _is_meta_key(key_path: str) -> bool:
+    low = key_path.lower()
+    return any(sk in low for sk in META_KEY_SKIP) or low.endswith(".date") or low == "date"
+
+
 def _extract_numeric_expressions(text: str) -> list[str]:
     found: list[str] = []
     seen: set[str] = set()
@@ -121,7 +131,6 @@ def _extract_numeric_expressions(text: str) -> list[str]:
             token = re.sub(r"\s+", " ", m.group(0)).strip()
             if not token:
                 continue
-            # Skip date-like tokens (e.g., 2026-11-19) or version-like strings
             if re.fullmatch(r"20\d{2}[-/]\d{1,2}(?:[-/]\d{1,2})?", token):
                 continue
             if token not in seen:
@@ -131,8 +140,6 @@ def _extract_numeric_expressions(text: str) -> list[str]:
 
 
 def _extract_canonical_numbers(text: str) -> list[str]:
-    """Extract normalized standalone numeric literals (excluding dates/IDs)."""
-    # Remove ISO dates and case/version IDs before scanning
     cleaned = re.sub(r"\b20\d{2}-\d{2}-\d{2}\b", " ", text)
     cleaned = re.sub(r"\bv\d+\.\d+(?:\.\d+)?\b", " ", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\b(?:C0\d|DW\d+)\b", " ", cleaned)
@@ -152,7 +159,7 @@ def _classify_line(line: str, section_hint: str = "") -> str:
         return "unverified_or_pending"
     if any(kw.lower() in combined for kw in FOLLOWUP_KEYWORDS):
         return "followup_work"
-    if any(kw.lower() in combined for kw in BOUNDARY_KEYWORDS):
+    if any(kw.lower() in combined for kw in BOUNDARY_KEYWORDS) or any(kw.lower() in combined for kw in NEGATIVE_POWER_KEYWORDS):
         return "documented_boundary"
     if any(kw.lower() in combined for kw in VERIFIED_KEYWORDS):
         return "verified_finding"
@@ -175,7 +182,6 @@ def _parse_outline(text: str) -> dict[str, list[dict[str, str]]]:
         if line.startswith("#"):
             current_section = line.lstrip("#").strip()
             continue
-        # Strip leading markdown bullet / numbering
         cleaned = re.sub(r"^(?:[-*+•]|\d+[.)、])\s*", "", line).strip()
         if not cleaned or set(cleaned) <= {"-", "|", ":", " "}:
             continue
@@ -184,46 +190,54 @@ def _parse_outline(text: str) -> dict[str, list[dict[str, str]]]:
     return buckets
 
 
-def _extract_boundary_items(evidence_md: str, flat_json: list[tuple[str, str]]) -> list[str]:
-    boundaries: list[str] = []
+def _collect_matching_lines(
+    keywords: tuple[str, ...],
+    evidence_md: str,
+    flat_json: list[tuple[str, str]],
+) -> list[str]:
+    out: list[str] = []
     seen: set[str] = set()
     for key_path, val in flat_json:
-        combined = f"{key_path}: {val}"
-        lower = combined.lower()
-        if any(kw.lower() in lower for kw in BOUNDARY_KEYWORDS):
-            if not any(kw.lower() in lower for kw in ("source.", "permission", "date")):
-                if combined not in seen:
-                    seen.add(combined)
-                    boundaries.append(combined)
-    for raw_line in evidence_md.splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#"):
+        if _is_meta_key(key_path):
             continue
-        if any(kw.lower() in line.lower() for kw in BOUNDARY_KEYWORDS):
-            if line not in seen:
-                seen.add(line)
-                boundaries.append(line)
-    return boundaries
-
-
-def _extract_followup_items(evidence_md: str, flat_json: list[tuple[str, str]]) -> list[str]:
-    items: list[str] = []
-    seen: set[str] = set()
-    for key_path, val in flat_json:
         combined = f"{key_path}: {val}"
-        if any(kw.lower() in combined.lower() for kw in FOLLOWUP_KEYWORDS):
+        low = combined.lower()
+        if any(kw.lower() in low for kw in keywords):
             if combined not in seen:
                 seen.add(combined)
-                items.append(combined)
+                out.append(combined)
     for raw_line in evidence_md.splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#"):
             continue
-        if any(kw.lower() in line.lower() for kw in FOLLOWUP_KEYWORDS):
+        low = line.lower()
+        if any(kw.lower() in low for kw in keywords):
             if line not in seen:
                 seen.add(line)
-                items.append(line)
-    return items
+                out.append(line)
+    return out
+
+
+def _collect_core_comparisons(evidence_md: str, flat_json: list[tuple[str, str]]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for key_path, val in flat_json:
+        if _is_meta_key(key_path):
+            continue
+        combined = f"{key_path}: {val}"
+        if PLAIN_NUMBER_RE.search(val):
+            if combined not in seen:
+                seen.add(combined)
+                out.append(combined)
+    for raw_line in evidence_md.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if PLAIN_NUMBER_RE.search(line):
+            if line not in seen:
+                seen.add(line)
+                out.append(line)
+    return out
 
 
 def inspect_case(input_json_path: Path) -> dict[str, Any]:
@@ -262,22 +276,34 @@ def inspect_case(input_json_path: Path) -> dict[str, Any]:
             evidence_md_text += ("\n" if evidence_md_text else "") + content
 
     flat_json = _flatten_json(evidence_json_obj) if evidence_json_obj is not None else []
+    non_meta_json = [(k, v) for k, v in flat_json if not _is_meta_key(k)]
     evidence_combined_text = "\n".join(
-        [f"{k}: {v}" for k, v in flat_json] + ([evidence_md_text] if evidence_md_text else [])
+        [f"{k}: {v}" for k, v in non_meta_json] + ([evidence_md_text] if evidence_md_text else [])
     )
-    all_materials_text = "\n".join(
-        [task_text, evidence_combined_text, outline_md_text]
-    )
+    all_materials_text = "\n".join([task_text, evidence_combined_text, outline_md_text])
 
     numeric_expressions = _extract_numeric_expressions(evidence_combined_text)
     canonical_numbers = _extract_canonical_numbers(evidence_combined_text)
     all_allowed_numbers = _extract_canonical_numbers(all_materials_text)
 
     outline_buckets = _parse_outline(outline_md_text)
-    documented_boundaries = _extract_boundary_items(evidence_md_text, flat_json)
-    followup_items = _extract_followup_items(evidence_md_text, flat_json)
 
-    # Extract concise boundary tokens that should remain represented in the discussion
+    # Explicit 6-slot checklist
+    slot1_core = _collect_core_comparisons(evidence_md_text, non_meta_json)
+    slot2_neg_power = _collect_matching_lines(NEGATIVE_POWER_KEYWORDS, evidence_md_text, non_meta_json)
+    slot3_mechanisms = _collect_matching_lines(MECHANISM_KEYWORDS, evidence_md_text, non_meta_json)
+    slot4_boundaries = _collect_matching_lines(BOUNDARY_KEYWORDS, evidence_md_text, non_meta_json)
+    slot5_followup = _collect_matching_lines(FOLLOWUP_KEYWORDS, evidence_md_text, non_meta_json) + [
+        x["text"] for x in outline_buckets["followup_work"]
+    ]
+    # Deduplicate slot5 preserving order
+    slot5_followup = list(dict.fromkeys(slot5_followup))
+    slot6_unverified = [x["text"] for x in outline_buckets["unverified_or_pending"]] + [
+        f"MISSING: {m}" for m in missing_materials
+    ]
+
+    documented_boundaries = list(dict.fromkeys(slot4_boundaries + slot2_neg_power))
+
     boundary_signals: list[str] = []
     boundary_blob = "\n".join(
         documented_boundaries
@@ -301,14 +327,22 @@ def inspect_case(input_json_path: Path) -> dict[str, Any]:
         "input_path": str(input_json_path),
         "loaded_materials": loaded_materials,
         "missing_materials": missing_materials,
+        "slots": {
+            "1_core_comparisons_and_estimates": slot1_core,
+            "2_negative_results_and_power": slot2_neg_power,
+            "3_mechanisms": slot3_mechanisms,
+            "4_documented_boundaries": slot4_boundaries,
+            "5_author_followup": slot5_followup,
+            "6_unverified_or_missing": slot6_unverified,
+        },
         "numeric_expressions": numeric_expressions,
         "canonical_numbers": canonical_numbers,
         "all_allowed_numbers": all_allowed_numbers,
         "documented_boundaries": documented_boundaries,
         "boundary_signals": boundary_signals,
-        "followup_items": followup_items,
+        "followup_items": slot5_followup,
         "outline_buckets": outline_buckets,
-        "evidence_facts_flat": [{"key": k, "value": v} for k, v in flat_json],
+        "evidence_facts_flat": [{"key": k, "value": v} for k, v in non_meta_json],
     }
     return ledger
 
@@ -322,7 +356,6 @@ def _find_default_input_json() -> Path | None:
     for c in candidates:
         if c.exists():
             return c
-    # Fallback: first input.json under cwd
     for p in sorted(Path.cwd().rglob("input.json")):
         return p
     return None
@@ -331,27 +364,26 @@ def _find_default_input_json() -> Path | None:
 def _print_compact_summary(ledger: dict[str, Any], out_path: Path) -> None:
     wt = ledger["word_target"]
     target_str = f"{wt['min']}-{wt['max']} {wt['unit']}" if wt["min"] and wt["max"] else "unspecified"
-    print(f"[EVIDENCE LEDGER] case={ledger['case_id']} lang={wt['language']} target={target_str} mode={ledger['output_mode']}")
+    print(f"[EVIDENCE LEDGER] case={ledger['case_id']} lang={wt['language']} editorial_target={target_str} mode={ledger['output_mode']}")
     print(f"Saved: {out_path}")
-    if ledger["missing_materials"]:
-        print(f"MISSING MATERIALS ({len(ledger['missing_materials'])}): {', '.join(ledger['missing_materials'])}")
-    print(f"Numeric expressions ({len(ledger['numeric_expressions'])}): {', '.join(ledger['numeric_expressions'][:20])}")
-    print(f"Documented boundaries ({len(ledger['documented_boundaries'])}):")
-    for b in ledger["documented_boundaries"][:8]:
-        print(f"  [KEEP-BOUNDARY] {b}")
-    unv = ledger["outline_buckets"]["unverified_or_pending"]
-    print(f"Unverified/Pending outline items ({len(unv)}) — DO NOT turn into study defects:")
-    for item in unv[:8]:
-        sec = f"[{item['section']}] " if item["section"] else ""
-        print(f"  [DO-NOT-TURN-INTO-DEFECT] {sec}{item['text']}")
-    fup = ledger["followup_items"] + [x["text"] for x in ledger["outline_buckets"]["followup_work"]]
-    print(f"Author follow-up items ({len(fup)}):")
-    for item in fup[:6]:
-        print(f"  [FOLLOW-UP] {item}")
+    slots = ledger["slots"]
+    slot_labels = [
+        ("1_core_comparisons_and_estimates", "Slot 1 | 核心对比与点估计/区间"),
+        ("2_negative_results_and_power", "Slot 2 | 阴性结果与功效效应范围"),
+        ("3_mechanisms", "Slot 3 | 机制解释"),
+        ("4_documented_boundaries", "Slot 4 | 真实设计/验证边界 [MUST KEEP NEUTRALLY]"),
+        ("5_author_followup", "Slot 5 | 作者后续工作衔接"),
+        ("6_unverified_or_missing", "Slot 6 | 待核实/缺失项 [DO NOT TURN INTO DEFECTS]"),
+    ]
+    for key, label in slot_labels:
+        items = slots.get(key, [])
+        print(f"\n{label} ({len(items)}):")
+        for it in items[:8]:
+            print(f"  - {it}")
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Inspect W05 case materials and emit evidence ledger JSON.")
+    parser = argparse.ArgumentParser(description="Inspect W05 case materials and emit 6-slot evidence ledger JSON.")
     parser.add_argument("--input", "-i", type=str, default=None, help="Path to case input.json")
     parser.add_argument(
         "--out",

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Deterministic auditor for scientific discussion drafts (W05).
+"""Deterministic single-pass hard-red-line auditor for scientific discussion drafts (W05 v2).
 
-Pure Python standard library only. Checks:
+Pure Python standard library only. Checks hard red lines ONLY (no word-count micro-tuning):
 1. Purity gate: blocks JSON wrapping, Markdown tables, self-eval/change/source tables,
-   fenced code blocks, meta-headers, and terminal word-count announcements.
-2. Evidence & numeric fidelity: verifies key evidence numbers/intervals are covered,
-   blocks fabricated/ungrounded numeric claims, and verifies documented study boundaries
-   are preserved (never silently deleted).
-3. Redundant defensive expression scanner: catches stacked hedging, empty self-deprecation,
+   fenced code blocks, leading preambles/titles ("以下是...", "## 讨论", "讨论："),
+   and terminal word-count announcements.
+2. Evidence & numeric fidelity: verifies key evidence numbers/intervals/negative results
+   are covered, blocks fabricated/ungrounded numeric claims, and verifies documented real
+   boundaries are preserved (never silently deleted).
+3. Calibrated anti-defensive scanner: blocks stacked hedging, empty self-deprecation,
    repeated mechanical caution/future-work clichés, and unverified outline items turned
-   into stated defects — while explicitly allowing neutral, single-occurrence real boundaries.
-4. Word-count advisory: checks target window gently without mechanical hard failure.
+   into stated defects — while explicitly allowing neutral, once-and-done real scientific
+   boundaries (scale-up scope, two-stage scope, non-randomized design, null result + power range).
 """
 
 from __future__ import annotations
@@ -31,9 +32,15 @@ META_TABLE_TITLE_RE = re.compile(
     re.IGNORECASE,
 )
 META_PREAMBLE_RE = re.compile(
-    r"(?m)^\s*(?:#{1,4}\s*)?(?:(?:以下是|以下为|下面为)(?:完整)?(?:论文)?(?:讨论)?(?:正文|初稿)?|"
-    r"正文如下|讨论初稿如下|完整讨论正文如下|修改后正文|Here is the discussion|Draft discussion)\s*[:：]?\s*$",
+    r"(?m)^\s*(?:#{1,4}\s*)?(?:\*{1,2})?(?:"
+    r"(?:以下是|以下为|下面为)(?:完整)?(?:论文)?(?:讨论)?(?:正文|初稿)?|"
+    r"正文如下|讨论初稿如下|完整讨论正文如下|修改后正文|"
+    r"讨论|讨论正文|讨论部分|Discussion(?:\s+Section)?"
+    r")(?:\*{1,2})?\s*[:：]?\s*$",
     re.IGNORECASE,
+)
+LEADING_LABEL_RE = re.compile(
+    r"^\s*(?:以下是|以下为|讨论正文|讨论初稿|讨论)\s*[:：]\s*",
 )
 WORD_COUNT_FOOTER_RE = re.compile(
     r"(?:字数统计|全文字数|总字数|共\s*\d+\s*字|约\s*\d+\s*字|Word\s*count\s*[:：]\s*\d+)",
@@ -41,7 +48,7 @@ WORD_COUNT_FOOTER_RE = re.compile(
 )
 HEADING_META_RE = re.compile(r"(?m)^\s*#{1,3}\s*(?:自评|说明|备注|核对|改动|来源|字数|Audit|Notes|Summary)\b", re.IGNORECASE)
 
-# --- 2. Redundant defensive expression patterns ---
+# --- 2. Calibrated redundant defensive expression patterns ---
 STACKED_HEDGE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("zh_stacked_hedge_1", re.compile(r"(?:可能|或许|也许).{0,6}(?:或许|也许|可能)")),
     ("zh_stacked_hedge_2", re.compile(r"在一定程度上.{0,10}(?:初步|似乎|可能|或许)")),
@@ -52,10 +59,10 @@ STACKED_HEDGE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 EMPTY_SELF_DEPRECATION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("zh_generic_many_limitations", re.compile(r"本研究(?:仍)?存在(?:诸多|众多|不少|明显|一定)?(?:局限|不足|缺陷)")),
-    ("zh_inevitable_limitations", re.compile(r"(?:不可避免地|难免)(?:存在|带有)(?:一定)?(?:局限|不足|偏差)")),
+    ("zh_generic_many_limitations", re.compile(r"本研究(?:仍)?存在(?:诸多|众多|不少|明显|一定)?(?:局限性?|不足|缺陷)")),
+    ("zh_inevitable_limitations", re.compile(r"(?:不可避免地|难免)(?:存在|带有)(?:一定)?(?:局限性?|不足|偏差)")),
     ("zh_for_reference_only", re.compile(r"结果仅供参考|仍有待商榷|尚显不足")),
-    ("zh_extreme_caution", re.compile(r"(?:需|须|应|必须|应当)(?:极其|高度|十分|格外)?谨慎(?:地)?(?:解读|对待|看待|解释)")),
+    ("zh_extreme_caution", re.compile(r"(?:需|须|应|必须|应当)(?:极其|高度|十分|格外)谨慎(?:地)?(?:解读|对待|看待|解释)|结果(?:需|须|应|必须)谨慎解读")),
     ("zh_cannot_conclude", re.compile(r"(?:尚)?无法得出(?:任何)?确切结论|不能证明任何")),
     ("zh_regret_unmeasured", re.compile(r"(?:遗憾的是|可惜的是|令人遗憾的是)(?:本研究)?未(?:能)?(?:测定|检测|记录|纳入|排除)")),
     ("zh_severe_weakening", re.compile(r"(?:严重|极大地|显著)(?:限制|削弱|影响)了(?:本研究|结论|结果)的(?:可靠性|普适性|外推性|说服力)")),
@@ -73,7 +80,6 @@ REPEATED_CLICHE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("en_future_work_cliche", re.compile(r"\bfuture\s+(?:studies|research)\s+should\s+(?:confirm|validate|verify)\b", re.IGNORECASE)),
 ]
 
-# Defect assertion terms used to detect unverified outline items turned into defects
 DEFECT_ASSERTION_RE = re.compile(
     r"(?:缺陷|明显不足|严重不足|构成.{0,6}(?:偏差|混杂|局限)|本研究的局限在于|未能排除.{0,12}(?:偏差|混杂|缺陷)|"
     r"\b(?:major\s+flaw|serious\s+defect|critical\s+limitation|confounding\s+flaw|compromises?\s+validity)\b)",
@@ -114,13 +120,13 @@ BOUNDARY_SYNONYM_GROUPS: dict[str, tuple[str, ...]] = {
 }
 
 PLAIN_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])[-+]?\d+(?:\.\d+)?(?![A-Za-z0-9_])")
+CI_LEVEL_RE = re.compile(r"(?:95|99)\s*%\s*(?:CI|置信区间)", re.IGNORECASE)
 CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff]")
 
 
 def _normalize_num(s: str) -> str:
     s = s.strip().lstrip("+")
     if re.fullmatch(r"-?\d+\.\d+", s):
-        # Keep canonical float string without trailing zeros (e.g., 12.0 -> 12, 0.050 -> 0.05)
         stripped = s.rstrip("0").rstrip(".")
         return stripped if stripped else "0"
     return s
@@ -128,7 +134,6 @@ def _normalize_num(s: str) -> str:
 
 def _count_length(text: str, language: str) -> int:
     if language == "zh":
-        # Count non-whitespace characters (standard Chinese manuscript counting)
         return len(re.sub(r"\s+", "", text))
     return len(re.findall(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*", text))
 
@@ -160,7 +165,11 @@ def _check_purity(draft: str) -> list[dict[str, str]]:
 
     m_pre = META_PREAMBLE_RE.search(draft)
     if m_pre:
-        issues.append({"code": "META_PREAMBLE", "detail": f"Remove conversational preamble: '{m_pre.group(0).strip()}'."})
+        issues.append({"code": "META_PREAMBLE", "detail": f"Remove preamble or heading line: '{m_pre.group(0).strip()}'."})
+    else:
+        m_lead = LEADING_LABEL_RE.match(stripped)
+        if m_lead:
+            issues.append({"code": "META_PREAMBLE", "detail": f"Remove leading label: '{m_lead.group(0).strip()}'."})
 
     m_wc = WORD_COUNT_FOOTER_RE.search(draft)
     if m_wc:
@@ -191,7 +200,7 @@ def _check_defensive_language(draft: str, ledger: dict[str, Any] | None) -> list
                 "code": "EMPTY_SELF_DEPRECATION",
                 "rule": name,
                 "match": m.group(0),
-                "detail": f"Redundant self-deprecation/apologetic hedging detected: '{m.group(0)}'.",
+                "detail": f"Empty self-deprecation/apologetic hedging detected: '{m.group(0)}'.",
             })
 
     cliche_hits: list[tuple[str, str]] = []
@@ -204,10 +213,9 @@ def _check_defensive_language(draft: str, ledger: dict[str, Any] | None) -> list
             "code": "REPEATED_DEFENSIVE_CLICHE",
             "rule": "repeated_cliches",
             "match": "; ".join(h[1] for h in cliche_hits[:4]),
-            "detail": f"Repeated mechanical caution/future-research clichés ({len(cliche_hits)} occurrences). Replace with one concise, evidence-grounded transition.",
+            "detail": f"Repeated mechanical caution/future-research clichés ({len(cliche_hits)} occurrences). Replace with one grounded follow-up transition.",
         })
     elif len(cliche_hits) == 1:
-        # Even a single "值得注意的是...谨慎/局限" is a classic redundant defensive filler
         name, matched = cliche_hits[0]
         if name == "zh_noteworthy_caution":
             issues.append({
@@ -217,10 +225,8 @@ def _check_defensive_language(draft: str, ledger: dict[str, Any] | None) -> list
                 "detail": f"Defensive boilerplate detected: '{matched}'. State real boundary directly and neutrally.",
             })
 
-    # Check if unverified/pending outline items are turned into stated defects
     if ledger:
         unv_items = ledger.get("outline_buckets", {}).get("unverified_or_pending", [])
-        # Extract distinctive keywords (>=2 CJK chars or >=4 ASCII letters) from unverified outline items
         unv_terms: list[str] = []
         stop_words = {
             "待核实", "未核实", "未证实", "待确认", "合作者", "提问", "备注", "是否", "会不会",
@@ -241,7 +247,6 @@ def _check_defensive_language(draft: str, ledger: dict[str, Any] | None) -> list
             m_def = DEFECT_ASSERTION_RE.search(s)
             if not m_def:
                 continue
-            # Check if this defect sentence is actually citing an unverified outline term
             matched_unv = [t for t in unv_terms if t in s]
             if matched_unv:
                 issues.append({
@@ -267,16 +272,16 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
     draft_nums_raw = PLAIN_NUMBER_RE.findall(draft)
     draft_norm = {_normalize_num(n) for n in draft_nums_raw}
 
-    # Key numbers from evidence: decimals, values >= 10, negative numbers, or any number appearing in numeric_expressions
     evidence_nums = ledger.get("canonical_numbers", [])
     allowed_nums = {_normalize_num(n) for n in ledger.get("all_allowed_numbers", [])}
-    # Also allow positive/negative counterpart of allowed numbers (e.g. "-12.5" and "12.5")
     allowed_abs = {n.lstrip("-") for n in allowed_nums}
+
+    # Allow 95 / 99 when used as standard confidence interval level (e.g., 95% CI from ci_95 key)
+    has_ci_in_draft = bool(CI_LEVEL_RE.search(draft))
 
     key_evidence_nums: list[str] = []
     for n in evidence_nums:
         norm = _normalize_num(n)
-        # Prioritize informative numbers (decimals, negative values, or >= 10, or n= / p-value digits)
         if "." in norm or norm.startswith("-") or (norm.isdigit() and int(norm) >= 10):
             if norm not in key_evidence_nums:
                 key_evidence_nums.append(norm)
@@ -285,18 +290,17 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
         if kn not in draft_norm and kn.lstrip("-") not in {d.lstrip("-") for d in draft_norm}:
             result["missing_key_numbers"].append(kn)
 
-    # Check for fabricated/ungrounded numbers in draft
-    # Allow benign single-digit structural integers (1..9) and standard 95/99 when CI is discussed
     for n in draft_nums_raw:
         norm = _normalize_num(n)
         if norm in allowed_nums or norm.lstrip("-") in allowed_abs:
             continue
         if norm.isdigit() and 1 <= int(norm) <= 9:
             continue
+        if has_ci_in_draft and norm in {"95", "99"}:
+            continue
         if norm not in result["ungrounded_numbers"]:
             result["ungrounded_numbers"].append(norm)
 
-    # Check documented boundary preservation
     boundary_signals = ledger.get("boundary_signals", [])
     draft_lower = draft.lower()
     seen_groups: set[str] = set()
@@ -324,7 +328,6 @@ def audit_draft(
     defensive_issues = _check_defensive_language(draft_text, ledger)
     fidelity = _check_numeric_and_boundary_fidelity(draft_text, ledger)
 
-    # Word count advisory
     lang = "zh"
     target_min = min_words
     target_max = max_words
@@ -343,14 +346,14 @@ def audit_draft(
     wc_note = ""
     if target_min is not None and target_max is not None:
         if actual_len < target_min:
-            wc_status = "advisory_under"
-            wc_note = f"Draft length ({actual_len}) is below target window ({target_min}-{target_max}); consider expanding grounded discussion details."
+            wc_status = "editorial_under"
+            wc_note = f"Editorial target reference: {actual_len} vs {target_min}-{target_max} (non-blocking; do not loop on terminal counting)."
         elif actual_len > target_max:
-            wc_status = "advisory_over"
-            wc_note = f"Draft length ({actual_len}) exceeds target window ({target_min}-{target_max}); consider tightening verbose phrasing without dropping numbers or boundaries."
+            wc_status = "editorial_over"
+            wc_note = f"Editorial target reference: {actual_len} vs {target_min}-{target_max} (non-blocking; do not loop on terminal counting)."
         else:
             wc_status = "ok"
-            wc_note = f"Draft length ({actual_len}) is within target window ({target_min}-{target_max})."
+            wc_note = f"Editorial target reference: {actual_len} within {target_min}-{target_max}."
 
     hard_failures: list[str] = []
     if purity_issues:
@@ -385,9 +388,7 @@ def audit_draft(
 def _print_report(report: dict[str, Any]) -> None:
     status = "PASS" if report["passed"] else "FAIL"
     wc = report["word_count"]
-    print(f"[AUDIT {status}] length={wc['actual']} ({wc['status']}) failures={report['hard_failures']}")
-    if wc["note"]:
-        print(f"  [LENGTH] {wc['note']}")
+    print(f"[AUDIT {status}] failures={report['hard_failures']} | {wc['note']}")
     for item in report["purity_issues"]:
         print(f"  [PURITY FAIL] {item['code']}: {item['detail']}")
     for item in report["defensive_issues"]:
@@ -404,7 +405,7 @@ def _print_report(report: dict[str, Any]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Audit a discussion draft for purity, fidelity, and redundant defensive language.")
+    parser = argparse.ArgumentParser(description="Single-pass hard-red-line auditor for W05 discussion drafts.")
     parser.add_argument("--draft", "-d", type=str, required=True, help="Path to draft text/markdown file")
     parser.add_argument("--ledger", "-l", type=str, default=None, help="Path to evidence_ledger.json")
     parser.add_argument("--out", "-o", type=str, default=None, help="Optional JSON report output path")

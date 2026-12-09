@@ -376,3 +376,51 @@ def test_english_defensive_cliches_blocked() -> None:
     assert "STACKED_HEDGING" in codes
     assert "EMPTY_SELF_DEPRECATION" in codes
 
+
+def test_c03_real_boundaries_negative_power_nonrandomized_zero_false_alarms(c03_case: Path) -> None:
+    ledger = inspector.inspect_case(c03_case)
+    # Verify all 6 explicit slots exist and core slots are populated
+    slots = ledger["slots"]
+    assert set(slots.keys()) == {
+        "1_core_comparisons_and_estimates",
+        "2_negative_results_and_power",
+        "3_mechanisms",
+        "4_documented_boundaries",
+        "5_author_followup",
+        "6_unverified_or_missing",
+    }
+    assert len(slots["1_core_comparisons_and_estimates"]) >= 1
+    assert len(slots["2_negative_results_and_power"]) >= 1
+    assert len(slots["4_documented_boundaries"]) >= 1
+    assert len(slots["5_author_followup"]) >= 1
+    assert len(slots["6_unverified_or_missing"]) >= 1
+
+    # Concise C03 draft preserving negative result, power effect range, and non-randomized boundary neutrally
+    # (intentionally slightly under 500 chars to verify editorial length is non-blocking)
+    neutral_boundary_draft = (
+        "甲厂（n=120）与乙厂（n=110）的缺陷率变化分别为 -14.2%（95% CI: -18.5% 至 -9.9%）和 "
+        "-12.8%（95% CI: -17.4% 至 -8.2%），独立验证队列（n=85）为 -13.5%（95% CI: -18.0% 至 -9.0%），"
+        "跨厂与独立验证结果高度一致。次要指标吞吐量呈现阴性结果，变化为 0.8%（95% CI: -1.9% 至 3.5%，p=0.56），"
+        "差异无统计学意义；按当前样本量，本研究仅对 ≥8.0% 的绝对效应具备 80% 检验功效，对更微弱吞吐量波动的检出能力有限。"
+        "由于两厂分组属于非随机对照切换，结果反映实际运行条件下的组间关联，不能直接等同于随机化因果效应；"
+        "作者下一步将在第三厂区采用阶梯随机楔形设计开展验证。"
+    )
+    report = auditor.audit_draft(neutral_boundary_draft, ledger=ledger)
+    assert report["passed"] is True, f"Real boundaries should not trigger false alarms: {report}"
+    assert report["defensive_issues"] == []
+    assert report["purity_issues"] == []
+    assert report["word_count"]["status"] == "editorial_under"
+
+
+def test_zero_preamble_purity_blocks_discussion_heading_and_label() -> None:
+    for sample in (
+        "## 讨论\n\n在 5 L 平行对照实验中，改进组产物浓度提升。",
+        "讨论：在 5 L 平行对照实验中，改进组产物浓度提升。",
+        "# Discussion\n\nUnder bench-scale conditions, titer increased.",
+    ):
+        report = auditor.audit_draft(sample, ledger=None)
+        assert report["passed"] is False, f"Expected preamble/heading block for: {sample}"
+        codes = {i["code"] for i in report["purity_issues"]}
+        assert "META_PREAMBLE" in codes
+
+
