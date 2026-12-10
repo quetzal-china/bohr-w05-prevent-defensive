@@ -36,6 +36,19 @@ NUMBER_UNIT_RE = re.compile(
     re.IGNORECASE,
 )
 PLAIN_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])[-+]?\d+(?:\.\d+)?(?![A-Za-z0-9_])")
+COMP_NUM_UNIT_RE = re.compile(
+    r"(?P<comp>≥|≤|>=|<=|>|<)?\s*(?P<val>(?<![A-Za-z0-9_])[-+]?\d+(?:\.\d+)?(?![A-Za-z0-9_]))"
+    r"\s*(?P<unit>g/L|mg/L|mg/mL|μg/mL|ug/mL|mmol/L|mol/L|mM|μM|uM|"
+    r"kg|g|mg|L|mL|h|hr|hrs|min|s|d|day|days|周|天|小时|分钟|月|年|倍|批|批次|例|株|厂|组|个|%|‰)?",
+    re.IGNORECASE,
+)
+
+# Explicit outline status tags take strict precedence over fallback substring keywords
+EXPLICIT_TAG_RE = re.compile(r"^\s*[\[【(（]([^\]】)）]{1,24})[\]】)）]")
+EXPLICIT_FOLLOWUP_TAGS = ("后续工作", "下一步", "未来工作", "后续", "计划", "follow-up", "next step", "future work")
+EXPLICIT_UNVERIFIED_TAGS = ("未验证", "待验证", "待核实", "待确认", "未证实", "未核实", "合作者提问", "合作者备注", "unverified", "pending")
+EXPLICIT_BOUNDARY_TAGS = ("设计边界", "边界", "阴性结果", "局限", "适用范围", "boundary", "limitation", "negative result")
+EXPLICIT_VERIFIED_TAGS = ("已确认", "已证实", "已验证", "来自研究记录", "confirmed", "verified")
 
 WORD_RANGE_ZH_RE = re.compile(r"(\d{2,4})\s*[—–\-~～至到]\s*(\d{2,4})\s*字")
 WORD_RANGE_EN_RE = re.compile(r"(\d{2,4})\s*[—–\-~～to]+\s*(\d{2,4})\s*words?", re.IGNORECASE)
@@ -162,36 +175,73 @@ def _extract_canonical_numbers(text: str) -> list[str]:
     return nums
 
 
+def _canonical_comparator(raw: str | None) -> str:
+    if not raw:
+        return ""
+    mapping = {"≥": ">=", "≤": "<=", ">=": ">=", "<=": "<=", ">": ">", "<": "<"}
+    return mapping.get(raw.strip(), "")
+
+
 def _extract_numeric_claims(
     non_meta_json: list[tuple[str, str]],
     evidence_md_text: str,
-) -> list[dict[str, str]]:
-    """Attach each confirmed evidence number to its source and original claim snippet."""
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """Retain every confirmed numeric occurrence with source, location, context, value, unit, and comparator."""
     claims: list[dict[str, str]] = []
-    seen: set[tuple[str, str]] = set()
+    comparator_claims: list[dict[str, str]] = []
+
+    def _scan_text(text: str, source: str, location: str, context: str) -> None:
+        cleaned = _normalize_minus_and_ranges(text)
+        cleaned = re.sub(r"\b20\d{2}-\d{2}-\d{2}\b", " ", cleaned)
+        cleaned = re.sub(r"\bv\d+\.\d+(?:\.\d+)?\b", " ", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\b(?:C0\d|DW\d+)\b", " ", cleaned)
+        for m in COMP_NUM_UNIT_RE.finditer(cleaned):
+            val = m.group("val")
+            raw_comp = m.group("comp") or ""
+            comp = _canonical_comparator(raw_comp)
+            unit = (m.group("unit") or "").strip()
+            entry = {
+                "number": val,
+                "value": val,
+                "unit": unit,
+                "comparator": comp,
+                "raw_comparator": raw_comp,
+                "source": source,
+                "location": location,
+                "context": context[:160],
+                "claim": context[:160],
+            }
+            claims.append(entry)
+            if comp:
+                comparator_claims.append(entry)
+
     for key_path, val in non_meta_json:
-        nums = _extract_canonical_numbers(val)
-        snippet = f"{key_path}: {val}"[:160]
-        for n in nums:
-            pair = (n, "evidence.json")
-            if pair not in seen:
-                seen.add(pair)
-                claims.append({"number": n, "source": "evidence.json", "claim": snippet})
-    for raw_line in evidence_md_text.splitlines():
+        _scan_text(val, "evidence.json", key_path, f"{key_path}: {val}")
+
+    for line_no, raw_line in enumerate(evidence_md_text.splitlines(), start=1):
         line = raw_line.strip()
         if not line or line.startswith("#"):
             continue
-        nums = _extract_canonical_numbers(line)
-        snippet = line[:160]
-        for n in nums:
-            pair = (n, "evidence.md")
-            if pair not in seen:
-                seen.add(pair)
-                claims.append({"number": n, "source": "evidence.md", "claim": snippet})
-    return claims
+        _scan_text(line, "evidence.md", f"evidence.md:L{line_no}", line)
+
+    return claims, comparator_claims
 
 
 def _classify_line(line: str, section_hint: str = "") -> str:
+    # 1. Explicit status tags take strict precedence over fallback substring keywords
+    m_tag = EXPLICIT_TAG_RE.match(line)
+    if m_tag:
+        tag_low = m_tag.group(1).strip().lower()
+        if any(t in tag_low for t in EXPLICIT_FOLLOWUP_TAGS):
+            return "followup_work"
+        if any(t in tag_low for t in EXPLICIT_UNVERIFIED_TAGS):
+            return "unverified_or_pending"
+        if any(t in tag_low for t in EXPLICIT_BOUNDARY_TAGS):
+            return "documented_boundary"
+        if any(t in tag_low for t in EXPLICIT_VERIFIED_TAGS):
+            return "verified_finding"
+
+    # 2. Fallback to substring keywords
     combined = f"{section_hint} {line}".lower()
     if any(kw.lower() in combined for kw in UNVERIFIED_KEYWORDS):
         return "unverified_or_pending"
@@ -324,7 +374,7 @@ def inspect_case(input_json_path: Path) -> dict[str, Any]:
     # Numeric whitelist strictly from confirmed evidence (evidence.json + evidence.md ONLY),
     # excluding input.json word-count targets (e.g. 350-500) and outline.md unverified questions.
     all_allowed_numbers = list(canonical_numbers)
-    numeric_claims = _extract_numeric_claims(non_meta_json, evidence_md_text)
+    numeric_claims, comparator_claims = _extract_numeric_claims(non_meta_json, evidence_md_text)
 
     outline_buckets = _parse_outline(outline_md_text)
     unverified_blob = "\n".join(x["text"] for x in outline_buckets["unverified_or_pending"])
@@ -384,6 +434,7 @@ def inspect_case(input_json_path: Path) -> dict[str, Any]:
         "all_allowed_numbers": all_allowed_numbers,
         "unverified_numbers": unverified_numbers,
         "numeric_claims": numeric_claims,
+        "comparator_claims": comparator_claims,
         "documented_boundaries": documented_boundaries,
         "boundary_signals": boundary_signals,
         "followup_items": slot5_followup,

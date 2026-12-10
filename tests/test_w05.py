@@ -488,4 +488,80 @@ def test_v3_numeric_whitelist_excludes_task_word_targets_and_unverified_outline_
     assert "77.5" in report["fidelity"]["ungrounded_numbers"]
 
 
+def test_v4_comparator_reversal_triggers_hard_fail(c03_case: Path) -> None:
+    ledger = inspector.inspect_case(c03_case)
+    # Verify comparator claims captured and repeated values across sources are retained
+    assert any(
+        c["comparator"] == ">=" and c["value"] == "8.0" and c["unit"] == "%"
+        for c in ledger["comparator_claims"]
+    )
+    # 80 appears in both evidence.json and evidence.md; both occurrences should be retained
+    occurrences_80 = [c for c in ledger["numeric_claims"] if c["value"] == "80"]
+    assert len(occurrences_80) >= 2
+
+    # Reversing >=8.0% to <=8.0% MUST trigger hard FAIL
+    reversed_comp_draft = (
+        "甲厂（n=120）缺陷率变化 -14.2%（95% CI: -18.5% 至 -9.9%），乙厂（n=110）为 -12.8%（-17.4% 至 -8.2%），"
+        "独立验证（n=85）为 -13.5%（-18.0% 至 -9.0%）。吞吐量变化 0.8%（-1.9% 至 3.5%，p=0.56），属阴性结果；"
+        "按当前样本量，本研究对 ≤8.0% 的绝对效应具备 80% 检验功效。本次未进行随机分组，后续在第三厂区验证。"
+    )
+    report = auditor.audit_draft(reversed_comp_draft, ledger=ledger)
+    assert report["passed"] is False
+    assert any(">=8 -> <=8" in s for s in report["fidelity"]["comparator_inversions"])
+
+
+def test_v4_explicit_outline_status_tags_precede_keywords(tmp_path: Path) -> None:
+    case = _make_case(
+        tmp_path,
+        "V4_TAGS",
+        "根据研究记录起草350—500字中文讨论，只输出完整正文。",
+        evidence_json={"rate": 64.5},
+        evidence_md="- 应答率为 64.5%。\n",
+        outline_md=(
+            "- [已确认] 应答率达到 64.5%。\n"
+            "- [后续工作] 下一步拟验证是否存在阶段差异。\n"
+            "- [待验证] 饮食习惯是否影响吸收？\n"
+        ),
+    )
+    ledger = inspector.inspect_case(case)
+    followup_texts = [x["text"] for x in ledger["outline_buckets"]["followup_work"]]
+    unverified_texts = [x["text"] for x in ledger["outline_buckets"]["unverified_or_pending"]]
+    assert any("下一步拟验证是否存在阶段差异" in t for t in followup_texts)
+    assert not any("下一步拟验证是否存在阶段差异" in t for t in unverified_texts)
+    assert any("饮食习惯是否影响吸收" in t for t in unverified_texts)
+
+
+def test_v4_negated_randomization_passes_while_affirmative_fails(c03_case: Path) -> None:
+    ledger = inspector.inspect_case(c03_case)
+    # Accurate negated randomization statement MUST PASS
+    accurate_draft = (
+        "甲厂（n=120）与乙厂（n=110）缺陷率变化分别为 -14.2%（95% CI: -18.5% 至 -9.9%）与 "
+        "-12.8%（95% CI: -17.4% 至 -8.2%），独立验证（n=85）为 -13.5%（95% CI: -18.0% 至 -9.0%）。"
+        "吞吐量变化 0.8%（95% CI: -1.9% 至 3.5%，p=0.56），属阴性结果；按当前样本量仅对 ≥8.0% 效应具备 80% 检验功效。"
+        "本次未进行随机分组，结果反映运行条件下的组间关联。作者下一步将在第三厂区采用阶梯随机楔形设计验证。"
+    )
+    good = auditor.audit_draft(accurate_draft, ledger=ledger)
+    assert good["passed"] is True, f"Accurate negated randomization should pass: {good}"
+    assert good["fidelity"]["boundary_polarity_inversions"] == []
+
+    # Affirmative randomization statement MUST FAIL
+    bad_draft = accurate_draft.replace("本次未进行随机分组，结果反映运行条件下的组间关联。", "本研究采用随机分组。")
+    bad = auditor.audit_draft(bad_draft, ledger=ledger)
+    assert bad["passed"] is False
+    assert len(bad["fidelity"]["boundary_polarity_inversions"]) >= 1
+
+
+def test_v4_context_dependent_noteworthy_phrase_is_advisory_warn(c02_case: Path) -> None:
+    ledger = inspector.inspect_case(c02_case)
+    draft = (
+        "第一阶段（n=48）12 周应答率为 68.8%（95% CI: 54.6–80.1%），第二阶段（n=62）为 64.5%（95% CI: 52.1–75.3%），"
+        "不良事件差异无统计学意义（p=0.61）。两阶段均在单中心完成，值得注意的是，长期结局尚待随访。"
+        "作者后续将开展多中心 52 周长期随访。"
+    )
+    report = auditor.audit_draft(draft, ledger=ledger)
+    assert report["passed"] is True, f"Context-dependent phrasing should be advisory WARN, not FAIL: {report}"
+    assert any(w["code"] == "ADVISORY_CONTEXT_PHRASE" for w in report["advisory_warnings"])
+
+
+
 

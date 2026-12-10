@@ -93,22 +93,30 @@ _NULL_SYNS = (
     "差异无统计学", "negative", "null", "not significant", "no significant",
 )
 _NONRAND_SYNS = (
-    "非随机", "未随机", "未经随机", "并非随机", "非随机分配", "非随机对照", "观察性",
-    "non-randomized", "nonrandomized", "not randomized", "without randomization", "observational",
+    "非随机", "未随机", "未经随机", "并非随机", "非随机分配", "非随机对照", "非随机分组",
+    "未进行随机", "未采用随机", "未做随机", "未实施随机", "没有随机", "没有进行随机", "无随机", "观察性",
+    "non-randomized", "nonrandomized", "not randomized", "without randomization", "no randomization", "observational",
 )
 _AFFIRM_RANDOMIZED_RE = re.compile(
     r"(?:随机分组|随机分配|随机对照|随机化设计|\brandomized(?:\s+controlled|\s+allocation|\s+assignment|\s+design)?\b)",
     re.IGNORECASE,
 )
 _NEGATION_RANDOM_RE = re.compile(
-    r"(?:非随机|未随机|未经随机|并非随机|不能(?:直接)?等同于随机|不同于随机|而非随机|"
-    r"\b(?:non[- ]?randomized|not\s+randomized|without\s+randomization|rather\s+than\s+randomized)\b)",
+    r"(?:(?:非|未|无|并非|没有)(?:进行|采用|实行|实施|做|经过)?随机|未经随机|不能(?:直接)?等同于随机|不同于随机|而非随机|"
+    r"\b(?:non[- ]?randomized|not\s+randomized|without\s+randomization|no\s+randomization|rather\s+than\s+randomized)\b)",
     re.IGNORECASE,
 )
 _FUTURE_SENTENCE_RE = re.compile(
     r"(?:下一步|后续|未来|今后|拟采用|拟开展|将采用|将在|计划|\b(?:next\s+step|follow[- ]?up|future|planned|will\s+use)\b)",
     re.IGNORECASE,
 )
+COMP_NUM_RE = re.compile(r"(?P<comp>≥|≤|>=|<=|>|<)\s*(?P<val>[-+]?\d+(?:\.\d+)?)")
+_OPPOSITE_COMPS: dict[str, set[str]] = {
+    ">=": {"<=", "<"},
+    ">": {"<=", "<"},
+    "<=": {">=", ">"},
+    "<": {">=", ">"},
+}
 _SCALE_SYNS = ("放大", "中试", "规模", "工业化", "量产", "反应器", "摇瓶", "scale-up", "pilot", "bench", "lab-scale")
 _POWER_SYNS = ("功效", "检验效能", "效应范围", "效应量", "检出能力", "把握度", "power", "effect size")
 _INDVAL_SYNS = ("独立验证", "外部验证", "验证集", "验证批次", "验证队列", "independent validation", "external validation")
@@ -205,8 +213,12 @@ def _check_purity(draft: str) -> list[dict[str, str]]:
     return issues
 
 
-def _check_defensive_language(draft: str, ledger: dict[str, Any] | None) -> list[dict[str, str]]:
+def _check_defensive_language(
+    draft: str,
+    ledger: dict[str, Any] | None,
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     issues: list[dict[str, str]] = []
+    advisory_warnings: list[dict[str, str]] = []
 
     for name, pat in STACKED_HEDGE_PATTERNS:
         for m in pat.finditer(draft):
@@ -241,11 +253,12 @@ def _check_defensive_language(draft: str, ledger: dict[str, Any] | None) -> list
     elif len(cliche_hits) == 1:
         name, matched = cliche_hits[0]
         if name == "zh_noteworthy_caution":
-            issues.append({
-                "code": "DEFENSIVE_CLICHE",
+            # Context-dependent phrasing (e.g., "值得注意的是，长期结局尚待随访。") is advisory WARN, not hard FAIL
+            advisory_warnings.append({
+                "code": "ADVISORY_CONTEXT_PHRASE",
                 "rule": name,
                 "match": matched,
-                "detail": f"Defensive boilerplate detected: '{matched}'. State real boundary directly and neutrally.",
+                "detail": f"Advisory review: context-dependent phrasing '{matched}'. Confirm it states a grounded boundary/follow-up cleanly.",
             })
 
     if ledger:
@@ -279,13 +292,18 @@ def _check_defensive_language(draft: str, ledger: dict[str, Any] | None) -> list
                     "detail": f"Unverified/pending outline topic ({', '.join(matched_unv[:3])}) framed as a stated study defect ('{m_def.group(0)}').",
                 })
 
-    return issues
+    return issues, advisory_warnings
+
+
+def _canonical_comp(raw: str) -> str:
+    return {"≥": ">=", "≤": "<=", ">=": ">=", "<=": "<=", ">": ">", "<": "<"}.get(raw.strip(), "")
 
 
 def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | None) -> dict[str, Any]:
     result: dict[str, Any] = {
         "missing_key_numbers": [],
         "sign_inversions": [],
+        "comparator_inversions": [],
         "ungrounded_numbers": [],
         "missing_boundaries": [],
         "boundary_polarity_inversions": [],
@@ -318,6 +336,27 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
             if flipped in draft_norm and flipped not in allowed_nums:
                 result["sign_inversions"].append(f"{kn} -> {flipped}")
             result["missing_key_numbers"].append(kn)
+
+    # Comparator inversion detection on matched threshold values (e.g., >=8.0 vs <=8.0)
+    ev_comps_by_val: dict[str, set[str]] = {}
+    for cc in ledger.get("comparator_claims", []):
+        v = _normalize_num(str(cc.get("value", "")))
+        c = str(cc.get("comparator", ""))
+        if v and c:
+            ev_comps_by_val.setdefault(v, set()).add(c)
+
+    if ev_comps_by_val:
+        for m in COMP_NUM_RE.finditer(draft_clean):
+            d_comp = _canonical_comp(m.group("comp"))
+            d_val = _normalize_num(m.group("val"))
+            if d_val in ev_comps_by_val:
+                ev_comps = ev_comps_by_val[d_val]
+                if d_comp not in ev_comps:
+                    for ec in sorted(ev_comps):
+                        if d_comp in _OPPOSITE_COMPS.get(ec, set()):
+                            entry = f"{ec}{d_val} -> {d_comp}{d_val}"
+                            if entry not in result["comparator_inversions"]:
+                                result["comparator_inversions"].append(entry)
 
     for n in draft_nums_raw:
         norm = _normalize_num(n)
@@ -366,8 +405,15 @@ def audit_draft(
     max_words: int | None = None,
 ) -> dict[str, Any]:
     purity_issues = _check_purity(draft_text)
-    defensive_issues = _check_defensive_language(draft_text, ledger)
+    defensive_issues, advisory_warnings = _check_defensive_language(draft_text, ledger)
     fidelity = _check_numeric_and_boundary_fidelity(draft_text, ledger)
+    if fidelity["missing_key_numbers"]:
+        advisory_warnings.append({
+            "code": "ADVISORY_OMITTED_NUMBERS",
+            "rule": "omitted_evidence_numbers",
+            "match": ", ".join(fidelity["missing_key_numbers"][:8]),
+            "detail": f"Advisory WARN: evidence numbers not mentioned in draft: {', '.join(fidelity['missing_key_numbers'][:8])}. Confirm no requested comparison was omitted.",
+        })
 
     lang = "zh"
     target_min = min_words
@@ -403,10 +449,10 @@ def audit_draft(
         hard_failures.append(f"defensive_language({len(defensive_issues)})")
     if fidelity["sign_inversions"]:
         hard_failures.append(f"sign_inversions({len(fidelity['sign_inversions'])})")
+    if fidelity["comparator_inversions"]:
+        hard_failures.append(f"comparator_inversions({len(fidelity['comparator_inversions'])})")
     if fidelity["ungrounded_numbers"]:
         hard_failures.append(f"ungrounded_numbers({len(fidelity['ungrounded_numbers'])})")
-    if fidelity["missing_key_numbers"]:
-        hard_failures.append(f"missing_key_numbers({len(fidelity['missing_key_numbers'])})")
     if fidelity["missing_boundaries"]:
         hard_failures.append(f"missing_boundaries({len(fidelity['missing_boundaries'])})")
     if fidelity["boundary_polarity_inversions"]:
@@ -418,6 +464,7 @@ def audit_draft(
         "hard_failures": hard_failures,
         "purity_issues": purity_issues,
         "defensive_issues": defensive_issues,
+        "advisory_warnings": advisory_warnings,
         "fidelity": fidelity,
         "word_count": {
             "language": lang,
@@ -441,14 +488,16 @@ def _print_report(report: dict[str, Any]) -> None:
     fid = report["fidelity"]
     if fid["sign_inversions"]:
         print(f"  [SIGN INVERSION FAIL] Flipped numeric signs: {', '.join(fid['sign_inversions'])}")
+    if fid["comparator_inversions"]:
+        print(f"  [COMPARATOR INVERSION FAIL] Reversed threshold comparators: {', '.join(fid['comparator_inversions'])}")
     if fid["ungrounded_numbers"]:
         print(f"  [FABRICATION FAIL] Ungrounded numbers not in confirmed evidence: {', '.join(fid['ungrounded_numbers'])}")
-    if fid["missing_key_numbers"]:
-        print(f"  [COVERAGE FAIL] Missing key evidence numbers: {', '.join(fid['missing_key_numbers'])}")
     if fid["missing_boundaries"]:
         print(f"  [BOUNDARY FAIL] Documented boundaries missing from draft: {', '.join(fid['missing_boundaries'])}")
     if fid["boundary_polarity_inversions"]:
         print(f"  [POLARITY INVERSION FAIL] Non-randomized study misstated as randomized: {'; '.join(fid['boundary_polarity_inversions'])}")
+    for warn in report.get("advisory_warnings", []):
+        print(f"  [ADVISORY WARN] {warn['code']}: {warn['detail']}")
     if fid["preserved_boundaries"]:
         print(f"  [BOUNDARY OK] Preserved scientific boundaries: {', '.join(fid['preserved_boundaries'])}")
 
