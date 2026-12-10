@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">W05 drafting pipeline</title>
+  <desc id="desc">Four stages from evidence inspection through drafting, a single audit and pure Discussion prose.</desc>
+  <style>
+    text{font-family:system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif}
+    .label,.code{font-family:'JetBrains Mono',ui-monospace,Consolas,monospace}
+    .label{font-size:12px;letter-spacing:1.7px;font-weight:700;fill:#0F625C}
+    .heading{font-size:38px;letter-spacing:-1px;font-weight:750;fill:#17243A}
+    .intro{font-size:17px;fill:#475569}
+    .stage{font-size:21px;font-weight:750;fill:#17243A}
+    .code{font-size:12px;font-weight:700;fill:#0F625C}
+    .body{font-size:15px;fill:#334155}
+    .num{font-size:13px;font-weight:800;fill:#FFF}
+    .contract{font-size:14px;font-weight:650;fill:#17243A}
+  </style>
+  <rect x="1" y="1" width="1198" height="498" rx="16" fill="#FAFBFC" stroke="#E2E8F0"/>
+  <text x="48" y="50" class="label">W05 / ARCHITECTURE</text>
+  <text x="47" y="99" class="heading">From research records to Discussion prose</text>
+  <text x="48" y="132" class="intro">A confirmed evidence ledger anchors the draft and its single-pass audit.</text>
+
+  <g>
+    <rect x="48" y="172" width="258" height="211" rx="12" fill="#FFF" stroke="#D5DEE9"/>
+    <rect x="64" y="187" width="30" height="29" rx="8" fill="#0F625C"/>
+    <text x="75" y="207" class="num">1</text>
+    <text x="64" y="246" class="stage">Inspect evidence</text>
+    <text x="64" y="272" class="code">inspect_evidence.py</text>
+    <text x="64" y="302" class="body">Read input.json and all</text>
+    <text x="64" y="321" class="body">listed research materials.</text>
+    <text x="64" y="340" class="body">Index confirmed values</text>
+    <text x="64" y="359" class="body">and outline status.</text>
+  </g>
+  <g>
+    <rect x="330" y="172" width="258" height="211" rx="12" fill="#FFF" stroke="#D5DEE9"/>
+    <rect x="346" y="187" width="30" height="29" rx="8" fill="#0F625C"/>
+    <text x="357" y="207" class="num">2</text>
+    <text x="346" y="246" class="stage">Draft &amp; read back</text>
+    <text x="346" y="272" class="code">draft.md</text>
+    <text x="346" y="302" class="body">Shape the Discussion</text>
+    <text x="346" y="321" class="body">around the requested task.</text>
+    <text x="346" y="340" class="body">Check signs, comparators,</text>
+    <text x="346" y="359" class="body">entities and design scope.</text>
+  </g>
+  <g>
+    <rect x="612" y="172" width="258" height="211" rx="12" fill="#FFF" stroke="#D5DEE9"/>
+    <rect x="628" y="187" width="30" height="29" rx="8" fill="#0F625C"/>
+    <text x="639" y="207" class="num">3</text>
+    <text x="628" y="246" class="stage">Audit once</text>
+    <text x="628" y="272" class="code">audit_discussion_draft.py</text>
+    <text x="628" y="302" class="body">Check purity, polarity,</text>
+    <text x="628" y="321" class="body">comparator direction and</text>
+    <text x="628" y="340" class="body">unsupported claims.</text>
+    <text x="628" y="359" class="body">Review advisory warnings.</text>
+  </g>
+  <g>
+    <rect x="894" y="172" width="258" height="211" rx="12" fill="#FFF" stroke="#D5DEE9"/>
+    <rect x="910" y="187" width="30" height="29" rx="8" fill="#0F625C"/>
+    <text x="921" y="207" class="num">4</text>
+    <text x="910" y="246" class="stage">Deliver prose</text>
+    <text x="910" y="272" class="code">natural_text v0.10</text>
+    <text x="910" y="302" class="body">Return the exact draft</text>
+    <text x="910" y="321" class="body">as Discussion paragraphs.</text>
+    <text x="910" y="340" class="body">Keep the planned next</text>
+    <text x="910" y="359" class="body">step prospective.</text>
+  </g>
+  <path d="M309 277h17m-5-5 5 5-5 5m270-5h17m-5-5 5 5-5 5m270-5h17m-5-5 5 5-5 5" fill="none" stroke="#0F625C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="48" y="409" width="1104" height="54" rx="10" fill="#E4F6F3" stroke="#B2D9D1"/>
+  <text x="65" y="442" class="label">NATURAL_TEXT v0.10</text>
+  <text x="257" y="442" class="contract">Discussion body only. The final reply reproduces the exact prose in draft.md.</text>
+</svg>
