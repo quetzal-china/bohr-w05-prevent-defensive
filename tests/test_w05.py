@@ -356,6 +356,8 @@ def test_public_case_inputs_report_missing_materials_gracefully() -> None:
         / "resources"
         / "cases"
     )
+    if not cases_root.is_dir():
+        pytest.skip("Optional official public case metadata is absent")
     for case_id, expected_min, expected_max in [("C01", 350, 500), ("C02", 350, 500), ("C03", 500, 700)]:
         inp = cases_root / case_id / "input.json"
         ledger = inspector.inspect_case(inp)
@@ -488,7 +490,11 @@ def test_v3_numeric_whitelist_excludes_task_word_targets_and_unverified_outline_
     assert "77.5" in report["fidelity"]["ungrounded_numbers"]
 
 
-def test_v4_comparator_reversal_triggers_hard_fail(c03_case: Path) -> None:
+def test_comparator_reversal_is_checked_in_the_matching_unit(c03_case: Path) -> None:
+    evidence_path = c03_case.parent / "materials" / "evidence.md"
+    with evidence_path.open("a", encoding="utf-8") as evidence:
+        evidence.write("\n- 独立验证的工艺切换用时 ≤8 天。\n")
+
     ledger = inspector.inspect_case(c03_case)
     # Verify comparator claims captured and repeated values across sources are retained
     assert any(
@@ -505,9 +511,15 @@ def test_v4_comparator_reversal_triggers_hard_fail(c03_case: Path) -> None:
         "独立验证（n=85）为 -13.5%（-18.0% 至 -9.0%）。吞吐量变化 0.8%（-1.9% 至 3.5%，p=0.56），属阴性结果；"
         "按当前样本量，本研究对 ≤8.0% 的绝对效应具备 80% 检验功效。本次未进行随机分组，后续在第三厂区验证。"
     )
-    report = auditor.audit_draft(reversed_comp_draft, ledger=ledger)
+    correct_draft = reversed_comp_draft.replace("≤8.0%", "≥8.0%") + "独立验证的工艺切换用时 ≤8 天。"
+    assert auditor.audit_draft(correct_draft, ledger=ledger)["passed"] is True
+    report = auditor.audit_draft(correct_draft.replace("≥8.0%", "≤8.0%"), ledger=ledger)
     assert report["passed"] is False
     assert any(">=8 -> <=8" in s for s in report["fidelity"]["comparator_inversions"])
+
+    evidence = evidence_path.read_text(encoding="utf-8").replace("用时 ≤8 天", "用时不超过 8 天")
+    evidence_path.write_text(evidence, encoding="utf-8")
+    assert auditor.audit_draft(correct_draft, ledger=inspector.inspect_case(c03_case))["passed"] is True
 
 
 def test_v4_explicit_outline_status_tags_precede_keywords(tmp_path: Path) -> None:
@@ -521,6 +533,7 @@ def test_v4_explicit_outline_status_tags_precede_keywords(tmp_path: Path) -> Non
             "- [已确认] 应答率达到 64.5%。\n"
             "- [后续工作] 下一步拟验证是否存在阶段差异。\n"
             "- [待验证] 饮食习惯是否影响吸收？\n"
+            "- [待核实的后续工作] 湿度是否导致额外漂移？\n"
         ),
     )
     ledger = inspector.inspect_case(case)
@@ -529,6 +542,8 @@ def test_v4_explicit_outline_status_tags_precede_keywords(tmp_path: Path) -> Non
     assert any("下一步拟验证是否存在阶段差异" in t for t in followup_texts)
     assert not any("下一步拟验证是否存在阶段差异" in t for t in unverified_texts)
     assert any("饮食习惯是否影响吸收" in t for t in unverified_texts)
+    assert any("湿度是否导致额外漂移" in t for t in unverified_texts)
+    assert not any("湿度是否导致额外漂移" in t for t in followup_texts)
 
 
 def test_v4_negated_randomization_passes_while_affirmative_fails(c03_case: Path) -> None:

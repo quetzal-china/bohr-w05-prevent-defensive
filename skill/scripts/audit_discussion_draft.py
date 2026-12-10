@@ -110,7 +110,12 @@ _FUTURE_SENTENCE_RE = re.compile(
     r"(?:下一步|后续|未来|今后|拟采用|拟开展|将采用|将在|计划|\b(?:next\s+step|follow[- ]?up|future|planned|will\s+use)\b)",
     re.IGNORECASE,
 )
-COMP_NUM_RE = re.compile(r"(?P<comp>≥|≤|>=|<=|>|<)\s*(?P<val>[-+]?\d+(?:\.\d+)?)")
+COMP_NUM_RE = re.compile(
+    r"(?P<comp>≥|≤|>=|<=|>|<)\s*(?P<val>[-+]?\d+(?:\.\d+)?)"
+    r"\s*(?:(?P<unit>%|‰|g/L|mg/L|mg/mL|μg/mL|ug/mL|mmol/L|mol/L|mM|μM|uM|"
+    r"kg|g|mg|L|mL|hrs?|h|min|s|days?|d|周|天|小时|分钟|月|年|倍|批次|批|例|株|厂|组|个)(?![A-Za-z]))?",
+    re.IGNORECASE,
+)
 _OPPOSITE_COMPS: dict[str, set[str]] = {
     ">=": {"<=", "<"},
     ">": {"<=", "<"},
@@ -337,26 +342,26 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
                 result["sign_inversions"].append(f"{kn} -> {flipped}")
             result["missing_key_numbers"].append(kn)
 
-    # Comparator inversion detection on matched threshold values (e.g., >=8.0 vs <=8.0)
-    ev_comps_by_val: dict[str, set[str]] = {}
-    for cc in ledger.get("comparator_claims", []):
-        v = _normalize_num(str(cc.get("value", "")))
-        c = str(cc.get("comparator", ""))
-        if v and c:
-            ev_comps_by_val.setdefault(v, set()).add(c)
+    # Match explicit units so thresholds such as 8% and 8 days remain distinct.
+    evidence_comparators: dict[tuple[str, str], set[str]] = {}
+    for claim in ledger.get("comparator_claims", []):
+        value = _normalize_num(str(claim.get("value", "")))
+        unit = str(claim.get("unit", "")).strip().lower()
+        comparator = str(claim.get("comparator", ""))
+        if value and unit and comparator:
+            evidence_comparators.setdefault((value, unit), set()).add(comparator)
 
-    if ev_comps_by_val:
-        for m in COMP_NUM_RE.finditer(draft_clean):
-            d_comp = _canonical_comp(m.group("comp"))
-            d_val = _normalize_num(m.group("val"))
-            if d_val in ev_comps_by_val:
-                ev_comps = ev_comps_by_val[d_val]
-                if d_comp not in ev_comps:
-                    for ec in sorted(ev_comps):
-                        if d_comp in _OPPOSITE_COMPS.get(ec, set()):
-                            entry = f"{ec}{d_val} -> {d_comp}{d_val}"
-                            if entry not in result["comparator_inversions"]:
-                                result["comparator_inversions"].append(entry)
+    for match in COMP_NUM_RE.finditer(draft_clean):
+        value = _normalize_num(match.group("val"))
+        unit = (match.group("unit") or "").lower()
+        comparator = _canonical_comp(match.group("comp"))
+        recorded = evidence_comparators.get((value, unit), set())
+        if comparator in recorded:
+            continue
+        for opposite in sorted(recorded & _OPPOSITE_COMPS.get(comparator, set())):
+            entry = f"{opposite}{value} -> {comparator}{value}"
+            if entry not in result["comparator_inversions"]:
+                result["comparator_inversions"].append(entry)
 
     for n in draft_nums_raw:
         norm = _normalize_num(n)

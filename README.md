@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Bohrium_Live-%235%20%2F%2018%20%C2%B7%2075.00%20pts-16a34a?style=flat-square&logo=github" alt="Bohrium Live Rank #5 / 18 · 75.00 pts" />
+  <img src="https://img.shields.io/badge/Bohrium_v3-%235%20%2F%2018%20%C2%B7%2075.00%20pts-16a34a?style=flat-square&logo=github" alt="Bohrium historical rank #5 / 18 · 75.00 pts" />
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/Dependencies-Pure%20Stdlib%20(Zero%20cv2)-0ea5e9?style=flat-square" alt="Pure Python Stdlib" />
-  <img src="https://img.shields.io/badge/Pytest-22%2F22%20Passed%20(1.65s)-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 22/22 Passed" />
-  <img src="https://img.shields.io/badge/Harbor_Pack-PASS%20(6%20files%20%C2%B7%2064.0%20KB)-6366f1?style=flat-square" alt="Harbor Pack Checked" />
+  <img src="https://img.shields.io/badge/Pytest-22%2F22%20Passed-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 22/22 Passed" />
+  <img src="https://img.shields.io/badge/Harbor_Pack-PASS%20(6%20files%20%C2%B7%2065.2%20KB)-6366f1?style=flat-square" alt="Harbor Pack Checked" />
   <img src="https://img.shields.io/badge/Challenge-Bohrium%20Dec%202026%20Open%20Submission-f59e0b?style=flat-square" alt="Bohrium Challenge Submission" />
 </p>
 
@@ -29,7 +29,7 @@
 ---
 
 > **Bohrium AI Product Challenge (Dec 2026) — W05 赛道实测战绩**
-> 当前 Live 排名 **`#5 / 18`**，得分 **`75.00 pts`**（`4/5` 提交额度）。全套 `skill/` 仅包含 **6 个纯 UTF-8 文本文件（`64.0 KB`）**，100% Python 标准库零外部依赖，本地 **`22 / 22` pytest 全绿**，严格遵循 `output_mode: natural_text` 纯正文交付规范。
+> 历史榜单快照为 **`#5 / 18`**，最高分 **`75.00 pts`** 来自 v3（`2047f07`，当时已用 `4/5` 次）。当前候选仅有本地验证。全套 `skill/` 仅包含 **6 个纯 UTF-8 文本文件（`65.2 KB`）**，100% Python 标准库零外部依赖，本地 **`22 / 22` pytest 全绿**，严格遵循 `output_mode: natural_text` 纯正文交付规范。
 
 <a id="highlights"></a>
 ## ✨ 核心亮点：守住真实科学边界，从源头杜绝冗余设防与提纲漂移
@@ -40,8 +40,8 @@
 | :--- | :--- |
 | **提纲“待核实提问”漂移成既成研究缺陷**：把合作者备注的 `[待核实]` 湿度/饮食提问写成“未能排除的明显混杂缺陷” | **显式标签优先的 6 槽位账本（`inspect_evidence.py`）**：严格按 `[后续工作]`/`[待核实]`/`[设计边界]`/`[已确认]` 显式标签优先分流，将未验证数字与议题隔离至 `unverified_or_pending`，并在审计阶段硬拦截 `UNVERIFIED_TURNED_INTO_DEFECT` |
 | **任务字数要求与待核实数字污染数值白名单**：把 `input.json` 中的 `350–500 字` 或提纲假设值 `77.5%` 混入合法数据 | **已确认证据专属白名单**：`all_allowed_numbers` 仅采自 `evidence.json` + `evidence.md`（剔除元数据字段、任务字数与待核实问句数字），跨来源完整保留每一次数值出现及其上下文、单位与比较符 |
-| **负号、比较符与非随机极性静默翻转**：把 `-14.2%` 写成 `+14.2%`、`≥8.0%` 反转为 `≤8.0%`，或把非随机设计误写成“随机分组” | **三向保真硬门控（`audit_discussion_draft.py`）**：保留 ASCII `-` 与 Unicode `−` (`U+2212`) 严格比对拦截 `sign_inversions`；捕获阈值方向拦截 `comparator_inversions`；放行准确否定（`本次未进行随机分组`）同时硬拦截肯定式 `boundary_polarity_inversions` |
-| **一刀切防设防误杀真实科学边界**：为追求“不退让”而删去非随机、放大验证、阴性结果与 80% 功效范围，或误拦合理上下文提示 | **真实边界双语同义保护 + 提醒分级**：缺失任一记录边界直接触发 `missing_boundaries` 硬拦截；对叠词弱化/空洞自贬/重复套话硬拦截，而将有据上下文表述（如“值得注意的是，长期结局尚待随访。”）与次要数字遗漏降级为非阻断 `ADVISORY WARN` |
+| **负号、比较符与非随机极性静默翻转**：把 `-14.2%` 写成 `+14.2%`、`≥8.0%` 反转为 `≤8.0%`，或把非随机设计误写成“随机分组” | **三向保真硬门控（`audit_discussion_draft.py`）**：保留 ASCII `-` 与 Unicode `−` (`U+2212`) 严格比对拦截 `sign_inversions`；按数值与已识别单位核对阈值方向 `comparator_inversions`；放行准确否定（`本次未进行随机分组`）同时硬拦截肯定式 `boundary_polarity_inversions` |
+| **一刀切防设防误杀真实科学边界**：为追求“不退让”而删去非随机、放大验证、阴性结果与 80% 功效范围，或误拦合理上下文提示 | **真实边界双语同义保护 + 提醒分级**：缺失任一记录边界直接触发 `missing_boundaries` 硬拦截；对叠词弱化/空洞自贬/重复套话硬拦截，而将有据上下文表述（如“值得注意的是，长期结局尚待随访。”）与数字遗漏提示降级为非阻断 `ADVISORY WARN` |
 | **交付格式污染与终端字数死循环**：正文外包裹 JSON、附带 `## 讨论` / `以下是正文：` / 自评表 / `全文共 380 字` 播报，或反复多轮数字符 | **零污染 `natural_text` v0.10 门控 + 单次审计**：硬拦截 JSON 包裹、代码围栏、Markdown 表格、前导标题与字数播报；字数仅作非阻断编辑参考，单次审计通过即直接交付纯正文 |
 | **隔离沙箱依赖冲突**：依赖 `cv2`、`numpy` 等第三方轮子在受限评测容器中崩溃 | **100% Python 标准库零依赖**：仅用 `argparse`、`json`、`re`、`pathlib`、`sys`，经 `sys.modules["cv2"] = None` 回归测试与 `pack_check.py` AST 静态检查锁死 |
 
@@ -63,8 +63,8 @@
   <img src="assets/architecture.svg" alt="Bohr W05 4-Step Anti-Defensive Discussion Drafting Architecture" width="100%" />
 </p>
 
-1. **Step 0 & Step 1 · `skill/scripts/inspect_evidence.py`**：强制通读 `input.json` 及全部 `materials`（`evidence.json`、`evidence.md`、`outline.md`），输出 6 槽位结构化证据账本 `evidence_ledger.json`（核心对比与区间、阴性结果与功效范围、机制解释、真实设计边界、作者后续工作、待核实/缺失项），构建已确认专属数值白名单与带上下文/单位/比较符的 `numeric_claims` / `comparator_claims`。
-2. **Step 2 · 需求导向起草与回读核对（参考 `skill/references/ANTI_DEFENSIVE_DRAFTING.md`）**：紧扣 `input.json` 任务要求撰写连贯自然的学术讨论正文至 `/app/work/draft.md`，在提交审计前完成实体/组别、结局、带符号点估计、区间、单位与比较符的逐项回读核对，并保持收尾计划的前瞻性。
+1. **Step 0 & Step 1 · `skill/scripts/inspect_evidence.py`**：通读 `input.json` 及全部 `materials`（`evidence.json`、`evidence.md`、`outline.md`），输出 6 槽位结构化证据账本 `evidence_ledger.json`（核心对比与区间、阴性结果与功效范围、机制解释、真实设计边界、作者后续工作、待核实/缺失项），构建已确认专属数值白名单与带上下文/单位/比较符的 `numeric_claims` / `comparator_claims`。
+2. **Step 2 · 需求导向起草与回读核对（参考 `skill/references/ANTI_DEFENSIVE_DRAFTING.md`）**：紧扣 `input.json` 任务要求撰写连贯自然的学术讨论正文至 `/app/work/draft.md`，在起草时将组别、结局和数值一并对照研究记录，并保持收尾计划的前瞻性。
 3. **Step 3 · `skill/scripts/audit_discussion_draft.py`**：执行**单次**硬红线确定性审计——硬拦截格式污染（JSON/表格/前导标题/字数播报）、冗余设防（叠词弱化、空洞自贬、重复套话、待核实项变缺陷）、符号翻转、比较符反转、无据数字编造、真实边界丢失及非随机极性反转；对上下文表述与次要数字遗漏输出非阻断 `ADVISORY WARN`，字数目标不触发循环返工。
 4. **Step 4 · 纯正文交付（`natural_text` v0.10）**：原样输出 `/app/work/draft.md` 完整讨论段落——零前导语、零标题、零结语、零附加表格。
 
@@ -79,7 +79,7 @@
 PYTHONDONTWRITEBYTECODE=1 python examples/demo.py
 ```
 
-### 真实运行输出（实测耗时 `66.4 ms`，Exit `0`）
+### 真实运行输出（历史示例耗时 `66.4 ms`，Exit `0`）
 
 ```text
 ==============================================================================================
@@ -143,12 +143,12 @@ PYTHONDONTWRITEBYTECODE=1 python3 skill/scripts/audit_discussion_draft.py \
 <a id="benchmarks"></a>
 ## 📊 真实评测、演进轨迹与本地验证
 
-### 1. Bohrium 在线实时榜单（Dec 2026）
+### 1. Bohrium 历史榜单快照（Dec 2026）
 
 | 指标 | 实测结果 | 说明 |
 | :--- | :--- | :--- |
 | **Live Rank** | **`#5 / 18`** | W05 赛道实测排名 |
-| **Live Score** | **`75.00 pts`** | 纯标准库确定性账本与单次审计闭环实测成绩 |
+| **Live Score** | **`75.00 pts`** | v3（`2047f07`）的历史最高成绩 |
 | **Quota Used** | **`4 / 5`** | 通过 `v1 → v2 → v3 → v4` 四轮定向迭代达成 |
 
 ### 2. 版本演进轨迹（对应真实 Git 提交）
@@ -159,17 +159,18 @@ PYTHONDONTWRITEBYTECODE=1 python3 skill/scripts/audit_discussion_draft.py \
 | **`v2`** | `660ea2c` | 升级 **6 槽位证据账本**、校准真实边界零误报规则，上线零前导语纯正文门控 |
 | **`v3`** | `2047f07` | 引入 **带符号数值翻转拦截**（支持 Unicode `−`）、**非随机极性锁** 与 **已确认专属数值白名单** |
 | **`v4`** | `ca37787` | 上线 **比较符反转硬拦截**（`≥8.0% → ≤8.0%`）、**提纲显式标签优先分流**、准确否定随机表述放行与上下文短语非阻断 `WARN` 分级 |
+| **候选** | 本地验证 | 恢复六槽起草指引，保护待核实状态，并按数值及已识别单位核对显式阈值 |
 
 ### 3. 本地自动化验证命令与实测结果
 
 | 验证项 | 命令 | 实测结果 |
 | :--- | :--- | :--- |
-| **全量端到端与对抗单测** | `PYTHONDONTWRITEBYTECODE=1 pytest -v tests/test_w05.py` | **`22 / 22 PASSED` (`1.65s`)**，覆盖 C01/C02/C03 端到端、符号/比较符/极性翻转、白名单隔离与 `cv2=None` 回归 |
-| **Harbor 打包与 AST 检查** | `PYTHONDONTWRITEBYTECODE=1 python tools/pack_check.py` | **`PACK CHECK PASSED`**（`6 UTF-8 text files`, `64.0 KB total`, pure stdlib, zero `__pycache__`, zero violations） |
+| **全量端到端与对抗单测** | `PYTHONDONTWRITEBYTECODE=1 pytest -v tests/test_w05.py` | **`22 / 22 PASSED`**，覆盖 C01/C02/C03 端到端、符号/比较符/极性翻转、白名单隔离与 `cv2=None` 回归 |
+| **Harbor 打包与 AST 检查** | `PYTHONDONTWRITEBYTECODE=1 python tools/pack_check.py` | **`PACK CHECK PASSED`**（`6 UTF-8 text files`, `65.2 KB total`, pure stdlib, zero `__pycache__`, zero violations） |
 | **端到端命令行演示** | `PYTHONDONTWRITEBYTECODE=1 python examples/demo.py` | **Exit `0`**（Stage 1 拦截全部 7 类硬红线，Stage 2 纯正文 `PASS`，耗时 `66.4 ms`） |
 
 ### 4. 诚实的已知限制（Known Limitations）
-- `audit_discussion_draft.py` 基于确定性规则与词项匹配，对高度隐晦的语义倒置或不含显式数字的跨句逻辑矛盾，仍依赖主模型在 Step 2 起草与回读核对阶段的语义把关。
+- `audit_discussion_draft.py` 基于确定性规则与词项匹配，按数值和已识别单位核对显式比较符。同单位、同数值但属于不同结局的阈值，组别点估计互换以及隐晦因果漂移，仍需回读记录。
 - 当特定领域材料使用高度非标准缩写描述核心研究边界时，内置双语边界同义词表（`BOUNDARY_SYNONYM_GROUPS`）可能需要按学科词典补充扩展。
 
 ---
@@ -177,11 +178,11 @@ PYTHONDONTWRITEBYTECODE=1 python3 skill/scripts/audit_discussion_draft.py \
 <a id="structure"></a>
 ## 📁 仓库结构（Harbor `skill/` 严格隔离）
 
-为保证已验证的 `#5 / 18`（`75.00 pts`）Harbor 提交包字节级不变，所有视觉资产、演示脚本、测试与打包检查均严格存放在 `skill/` 目录之外：
+视觉资产、演示脚本、测试与打包检查均位于 `skill/` 目录之外。提供官方 C01、C02、C03 的 `input.json` 时，全量测试也会运行公开案例元数据检查。
 
 ```text
 bohr-w05-prevent-defensive/
-├── skill/                                  # [Harbor 锁定提交包 — 6 个纯 UTF-8 文本文件，64.0 KB，未改动]
+├── skill/                                  # [Harbor 技能包，6 个纯 UTF-8 文本文件]
 │   ├── SKILL.md                            # 4 步闭环主入口（natural_text v0.10 纯正文规程）
 │   ├── SUBMISSION.md                       # 官方提交说明（好任务 / 好作品 / 好效果）
 │   ├── GITHUB_URL.txt                      # 仓库规范链接

@@ -38,8 +38,8 @@ NUMBER_UNIT_RE = re.compile(
 PLAIN_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])[-+]?\d+(?:\.\d+)?(?![A-Za-z0-9_])")
 COMP_NUM_UNIT_RE = re.compile(
     r"(?P<comp>≥|≤|>=|<=|>|<)?\s*(?P<val>(?<![A-Za-z0-9_])[-+]?\d+(?:\.\d+)?(?![A-Za-z0-9_]))"
-    r"\s*(?P<unit>g/L|mg/L|mg/mL|μg/mL|ug/mL|mmol/L|mol/L|mM|μM|uM|"
-    r"kg|g|mg|L|mL|h|hr|hrs|min|s|d|day|days|周|天|小时|分钟|月|年|倍|批|批次|例|株|厂|组|个|%|‰)?",
+    r"\s*(?:(?P<unit>%|‰|g/L|mg/L|mg/mL|μg/mL|ug/mL|mmol/L|mol/L|mM|μM|uM|"
+    r"kg|g|mg|L|mL|hrs?|h|min|s|days?|d|周|天|小时|分钟|月|年|倍|批次|批|例|株|厂|组|个)(?![A-Za-z]))?",
     re.IGNORECASE,
 )
 
@@ -232,10 +232,10 @@ def _classify_line(line: str, section_hint: str = "") -> str:
     m_tag = EXPLICIT_TAG_RE.match(line)
     if m_tag:
         tag_low = m_tag.group(1).strip().lower()
-        if any(t in tag_low for t in EXPLICIT_FOLLOWUP_TAGS):
-            return "followup_work"
         if any(t in tag_low for t in EXPLICIT_UNVERIFIED_TAGS):
             return "unverified_or_pending"
+        if any(t in tag_low for t in EXPLICIT_FOLLOWUP_TAGS):
+            return "followup_work"
         if any(t in tag_low for t in EXPLICIT_BOUNDARY_TAGS):
             return "documented_boundary"
         if any(t in tag_low for t in EXPLICIT_VERIFIED_TAGS):
