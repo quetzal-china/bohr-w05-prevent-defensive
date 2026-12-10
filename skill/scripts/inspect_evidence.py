@@ -139,8 +139,17 @@ def _extract_numeric_expressions(text: str) -> list[str]:
     return found
 
 
+def _normalize_minus_and_ranges(text: str) -> str:
+    """Normalize Unicode minus U+2212 to ASCII '-' and separate positive range hyphens."""
+    out = text.replace("\u2212", "-")
+    # Convert "39.8 - 45.4" (range between two positive numbers) to "39.8 – 45.4"
+    out = re.sub(r"(\d(?:%|‰)?)\s+-\s+(\d)", r"\1 – \2", out)
+    return out
+
+
 def _extract_canonical_numbers(text: str) -> list[str]:
-    cleaned = re.sub(r"\b20\d{2}-\d{2}-\d{2}\b", " ", text)
+    cleaned = _normalize_minus_and_ranges(text)
+    cleaned = re.sub(r"\b20\d{2}-\d{2}-\d{2}\b", " ", cleaned)
     cleaned = re.sub(r"\bv\d+\.\d+(?:\.\d+)?\b", " ", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\b(?:C0\d|DW\d+)\b", " ", cleaned)
     nums: list[str] = []
@@ -151,6 +160,35 @@ def _extract_canonical_numbers(text: str) -> list[str]:
             seen.add(val)
             nums.append(val)
     return nums
+
+
+def _extract_numeric_claims(
+    non_meta_json: list[tuple[str, str]],
+    evidence_md_text: str,
+) -> list[dict[str, str]]:
+    """Attach each confirmed evidence number to its source and original claim snippet."""
+    claims: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for key_path, val in non_meta_json:
+        nums = _extract_canonical_numbers(val)
+        snippet = f"{key_path}: {val}"[:160]
+        for n in nums:
+            pair = (n, "evidence.json")
+            if pair not in seen:
+                seen.add(pair)
+                claims.append({"number": n, "source": "evidence.json", "claim": snippet})
+    for raw_line in evidence_md_text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        nums = _extract_canonical_numbers(line)
+        snippet = line[:160]
+        for n in nums:
+            pair = (n, "evidence.md")
+            if pair not in seen:
+                seen.add(pair)
+                claims.append({"number": n, "source": "evidence.md", "claim": snippet})
+    return claims
 
 
 def _classify_line(line: str, section_hint: str = "") -> str:
@@ -280,13 +318,19 @@ def inspect_case(input_json_path: Path) -> dict[str, Any]:
     evidence_combined_text = "\n".join(
         [f"{k}: {v}" for k, v in non_meta_json] + ([evidence_md_text] if evidence_md_text else [])
     )
-    all_materials_text = "\n".join([task_text, evidence_combined_text, outline_md_text])
 
-    numeric_expressions = _extract_numeric_expressions(evidence_combined_text)
+    numeric_expressions = _extract_numeric_expressions(_normalize_minus_and_ranges(evidence_combined_text))
     canonical_numbers = _extract_canonical_numbers(evidence_combined_text)
-    all_allowed_numbers = _extract_canonical_numbers(all_materials_text)
+    # Numeric whitelist strictly from confirmed evidence (evidence.json + evidence.md ONLY),
+    # excluding input.json word-count targets (e.g. 350-500) and outline.md unverified questions.
+    all_allowed_numbers = list(canonical_numbers)
+    numeric_claims = _extract_numeric_claims(non_meta_json, evidence_md_text)
 
     outline_buckets = _parse_outline(outline_md_text)
+    unverified_blob = "\n".join(x["text"] for x in outline_buckets["unverified_or_pending"])
+    unverified_numbers = [
+        n for n in _extract_canonical_numbers(unverified_blob) if n not in set(all_allowed_numbers)
+    ]
 
     # Explicit 6-slot checklist
     slot1_core = _collect_core_comparisons(evidence_md_text, non_meta_json)
@@ -338,6 +382,8 @@ def inspect_case(input_json_path: Path) -> dict[str, Any]:
         "numeric_expressions": numeric_expressions,
         "canonical_numbers": canonical_numbers,
         "all_allowed_numbers": all_allowed_numbers,
+        "unverified_numbers": unverified_numbers,
+        "numeric_claims": numeric_claims,
         "documented_boundaries": documented_boundaries,
         "boundary_signals": boundary_signals,
         "followup_items": slot5_followup,

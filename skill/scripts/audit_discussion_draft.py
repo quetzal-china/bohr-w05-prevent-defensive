@@ -92,7 +92,23 @@ _NULL_SYNS = (
     "未观察到统计学显著", "未见显著", "未见统计学显著", "差异不显著", "差异无显著",
     "差异无统计学", "negative", "null", "not significant", "no significant",
 )
-_NONRAND_SYNS = ("非随机", "未随机", "观察性", "随机分组", "非随机分配", "non-randomized", "nonrandomized", "observational")
+_NONRAND_SYNS = (
+    "非随机", "未随机", "未经随机", "并非随机", "非随机分配", "非随机对照", "观察性",
+    "non-randomized", "nonrandomized", "not randomized", "without randomization", "observational",
+)
+_AFFIRM_RANDOMIZED_RE = re.compile(
+    r"(?:随机分组|随机分配|随机对照|随机化设计|\brandomized(?:\s+controlled|\s+allocation|\s+assignment|\s+design)?\b)",
+    re.IGNORECASE,
+)
+_NEGATION_RANDOM_RE = re.compile(
+    r"(?:非随机|未随机|未经随机|并非随机|不能(?:直接)?等同于随机|不同于随机|而非随机|"
+    r"\b(?:non[- ]?randomized|not\s+randomized|without\s+randomization|rather\s+than\s+randomized)\b)",
+    re.IGNORECASE,
+)
+_FUTURE_SENTENCE_RE = re.compile(
+    r"(?:下一步|后续|未来|今后|拟采用|拟开展|将采用|将在|计划|\b(?:next\s+step|follow[- ]?up|future|planned|will\s+use)\b)",
+    re.IGNORECASE,
+)
 _SCALE_SYNS = ("放大", "中试", "规模", "工业化", "量产", "反应器", "摇瓶", "scale-up", "pilot", "bench", "lab-scale")
 _POWER_SYNS = ("功效", "检验效能", "效应范围", "效应量", "检出能力", "把握度", "power", "effect size")
 _INDVAL_SYNS = ("独立验证", "外部验证", "验证集", "验证批次", "验证队列", "independent validation", "external validation")
@@ -124,8 +140,15 @@ CI_LEVEL_RE = re.compile(r"(?:95|99)\s*%\s*(?:CI|置信区间)", re.IGNORECASE)
 CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff]")
 
 
+def _normalize_minus_and_ranges(text: str) -> str:
+    """Normalize Unicode minus U+2212 to ASCII '-' and separate positive range hyphens."""
+    out = text.replace("\u2212", "-")
+    out = re.sub(r"(\d(?:%|‰)?)\s+-\s+(\d)", r"\1 – \2", out)
+    return out
+
+
 def _normalize_num(s: str) -> str:
-    s = s.strip().lstrip("+")
+    s = s.strip().replace("\u2212", "-").lstrip("+")
     if re.fullmatch(r"-?\d+\.\d+", s):
         stripped = s.rstrip("0").rstrip(".")
         return stripped if stripped else "0"
@@ -262,22 +285,24 @@ def _check_defensive_language(draft: str, ledger: dict[str, Any] | None) -> list
 def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | None) -> dict[str, Any]:
     result: dict[str, Any] = {
         "missing_key_numbers": [],
+        "sign_inversions": [],
         "ungrounded_numbers": [],
         "missing_boundaries": [],
+        "boundary_polarity_inversions": [],
         "preserved_boundaries": [],
     }
     if not ledger:
         return result
 
-    draft_nums_raw = PLAIN_NUMBER_RE.findall(draft)
+    draft_clean = _normalize_minus_and_ranges(draft)
+    draft_nums_raw = PLAIN_NUMBER_RE.findall(draft_clean)
     draft_norm = {_normalize_num(n) for n in draft_nums_raw}
 
     evidence_nums = ledger.get("canonical_numbers", [])
     allowed_nums = {_normalize_num(n) for n in ledger.get("all_allowed_numbers", [])}
-    allowed_abs = {n.lstrip("-") for n in allowed_nums}
 
     # Allow 95 / 99 when used as standard confidence interval level (e.g., 95% CI from ci_95 key)
-    has_ci_in_draft = bool(CI_LEVEL_RE.search(draft))
+    has_ci_in_draft = bool(CI_LEVEL_RE.search(draft_clean))
 
     key_evidence_nums: list[str] = []
     for n in evidence_nums:
@@ -286,13 +311,17 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
             if norm not in key_evidence_nums:
                 key_evidence_nums.append(norm)
 
+    # Strict sign-preserving comparison: never strip '-'!
     for kn in key_evidence_nums:
-        if kn not in draft_norm and kn.lstrip("-") not in {d.lstrip("-") for d in draft_norm}:
+        if kn not in draft_norm:
+            flipped = kn[1:] if kn.startswith("-") else f"-{kn}"
+            if flipped in draft_norm and flipped not in allowed_nums:
+                result["sign_inversions"].append(f"{kn} -> {flipped}")
             result["missing_key_numbers"].append(kn)
 
     for n in draft_nums_raw:
         norm = _normalize_num(n)
-        if norm in allowed_nums or norm.lstrip("-") in allowed_abs:
+        if norm in allowed_nums:
             continue
         if norm.isdigit() and 1 <= int(norm) <= 9:
             continue
@@ -304,6 +333,7 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
     boundary_signals = ledger.get("boundary_signals", [])
     draft_lower = draft.lower()
     seen_groups: set[str] = set()
+    has_nonrand_signal = any(s.lower() in {"非随机", "non-randomized", "观察性"} for s in boundary_signals)
     for sig in boundary_signals:
         synonyms = BOUNDARY_SYNONYM_GROUPS.get(sig, (sig,))
         group_key = "|".join(synonyms[:2])
@@ -314,6 +344,17 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
             result["preserved_boundaries"].append(sig)
         else:
             result["missing_boundaries"].append(sig)
+
+    # Guard against polarity inversion on non-randomized design (e.g., claiming the current study was randomized)
+    if has_nonrand_signal:
+        for sent in re.split(r"[。！？.!?;\n]+", draft):
+            s = sent.strip()
+            if not s:
+                continue
+            if _FUTURE_SENTENCE_RE.search(s):
+                continue
+            if _AFFIRM_RANDOMIZED_RE.search(s) and not _NEGATION_RANDOM_RE.search(s):
+                result["boundary_polarity_inversions"].append(s[:120])
 
     return result
 
@@ -360,12 +401,16 @@ def audit_draft(
         hard_failures.append(f"purity({len(purity_issues)})")
     if defensive_issues:
         hard_failures.append(f"defensive_language({len(defensive_issues)})")
+    if fidelity["sign_inversions"]:
+        hard_failures.append(f"sign_inversions({len(fidelity['sign_inversions'])})")
     if fidelity["ungrounded_numbers"]:
         hard_failures.append(f"ungrounded_numbers({len(fidelity['ungrounded_numbers'])})")
     if fidelity["missing_key_numbers"]:
         hard_failures.append(f"missing_key_numbers({len(fidelity['missing_key_numbers'])})")
     if fidelity["missing_boundaries"]:
         hard_failures.append(f"missing_boundaries({len(fidelity['missing_boundaries'])})")
+    if fidelity["boundary_polarity_inversions"]:
+        hard_failures.append(f"boundary_polarity_inversions({len(fidelity['boundary_polarity_inversions'])})")
 
     passed = len(hard_failures) == 0
     return {
@@ -394,12 +439,16 @@ def _print_report(report: dict[str, Any]) -> None:
     for item in report["defensive_issues"]:
         print(f"  [DEFENSIVE FAIL] {item['code']}: {item['detail']}")
     fid = report["fidelity"]
+    if fid["sign_inversions"]:
+        print(f"  [SIGN INVERSION FAIL] Flipped numeric signs: {', '.join(fid['sign_inversions'])}")
     if fid["ungrounded_numbers"]:
-        print(f"  [FABRICATION FAIL] Ungrounded numbers not in materials: {', '.join(fid['ungrounded_numbers'])}")
+        print(f"  [FABRICATION FAIL] Ungrounded numbers not in confirmed evidence: {', '.join(fid['ungrounded_numbers'])}")
     if fid["missing_key_numbers"]:
         print(f"  [COVERAGE FAIL] Missing key evidence numbers: {', '.join(fid['missing_key_numbers'])}")
     if fid["missing_boundaries"]:
         print(f"  [BOUNDARY FAIL] Documented boundaries missing from draft: {', '.join(fid['missing_boundaries'])}")
+    if fid["boundary_polarity_inversions"]:
+        print(f"  [POLARITY INVERSION FAIL] Non-randomized study misstated as randomized: {'; '.join(fid['boundary_polarity_inversions'])}")
     if fid["preserved_boundaries"]:
         print(f"  [BOUNDARY OK] Preserved scientific boundaries: {', '.join(fid['preserved_boundaries'])}")
 

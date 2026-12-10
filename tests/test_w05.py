@@ -424,3 +424,68 @@ def test_zero_preamble_purity_blocks_discussion_heading_and_label() -> None:
         assert "META_PREAMBLE" in codes
 
 
+def test_v3_sign_inversion_blocked_and_unicode_minus_preserved(tmp_path: Path) -> None:
+    case = _make_case(
+        tmp_path,
+        "V3_SIGN",
+        "根据研究记录起草350—500字中文讨论，保留点估计与区间。只输出完整正文。",
+        evidence_json={"effect": -0.45, "ci_95": [-0.72, -0.18], "n": 64},
+        evidence_md="- 干预效应点估计为 -0.45（95% CI: -0.72 至 -0.18，n=64）。\n",
+        outline_md="- [已证实] 报告干预效应点估计与 95% 区间。\n",
+    )
+    ledger = inspector.inspect_case(case)
+
+    # Flipping -0.45 to +0.45 MUST FAIL with sign_inversions
+    flipped_draft = "在 n=64 的样本中，干预效应点估计为 +0.45（95% CI: -0.72 至 -0.18）。"
+    bad_report = auditor.audit_draft(flipped_draft, ledger=ledger)
+    assert bad_report["passed"] is False
+    assert any("-0.45 -> 0.45" in s for s in bad_report["fidelity"]["sign_inversions"])
+
+    # Preserving negative sign via Unicode minus U+2212 MUST PASS
+    unicode_minus_draft = "在 n=64 的样本中，干预效应点估计为 −0.45（95% CI: −0.72 至 −0.18）。"
+    good_report = auditor.audit_draft(unicode_minus_draft, ledger=ledger)
+    assert good_report["passed"] is True, f"Unicode minus should pass: {good_report}"
+
+
+def test_v3_nonrandomized_polarity_inversion_blocked(c03_case: Path) -> None:
+    ledger = inspector.inspect_case(c03_case)
+    # Misstating non-randomized study as "随机分组" MUST FAIL both missing_boundaries and polarity inversion
+    inverted_draft = (
+        "本研究采用随机分组设计比较甲厂（n=120，缺陷率变化 -14.2%，95% CI: -18.5% 至 -9.9%）"
+        "与乙厂（n=110，-12.8%，95% CI: -17.4% 至 -8.2%），独立验证（n=85）为 -13.5%（-18.0% 至 -9.0%）。"
+        "吞吐量变化 0.8%（-1.9% 至 3.5%，p=0.56），呈阴性结果；按当前样本量仅对 ≥8.0% 效应具备 80% 功效。"
+    )
+    report = auditor.audit_draft(inverted_draft, ledger=ledger)
+    assert report["passed"] is False
+    assert "非随机" in report["fidelity"]["missing_boundaries"]
+    assert len(report["fidelity"]["boundary_polarity_inversions"]) >= 1
+
+
+def test_v3_numeric_whitelist_excludes_task_word_targets_and_unverified_outline_numbers(tmp_path: Path) -> None:
+    case = _make_case(
+        tmp_path,
+        "V3_WL",
+        "根据研究记录起草350—500字中文讨论，只输出完整正文。",
+        evidence_json={"yield_g_L": 42.6, "n": 12},
+        evidence_md="- 产物浓度为 42.6 g/L（n=12）。\n",
+        outline_md=(
+            "- [已证实] 报告 42.6 g/L 产物浓度。\n"
+            "- [待核实/合作者提问] 环境湿度超过 77.5% 会不会引起批次漂移？（未测定）\n"
+        ),
+    )
+    ledger = inspector.inspect_case(case)
+    # 350, 500 (from input.json task) and 77.5 (from unverified outline question) MUST NOT be in whitelist
+    assert "350" not in ledger["all_allowed_numbers"]
+    assert "500" not in ledger["all_allowed_numbers"]
+    assert "77.5" not in ledger["all_allowed_numbers"]
+    assert "77.5" in ledger["unverified_numbers"]
+    assert any(c["number"] == "42.6" and c["source"] in {"evidence.json", "evidence.md"} for c in ledger["numeric_claims"])
+
+    # Sneaking unverified 77.5% into the draft MUST be blocked as ungrounded
+    bad_draft = "在 n=12 批次中产物浓度达到 42.6 g/L，但湿度 77.5% 降低了稳定性。"
+    report = auditor.audit_draft(bad_draft, ledger=ledger)
+    assert report["passed"] is False
+    assert "77.5" in report["fidelity"]["ungrounded_numbers"]
+
+
+
