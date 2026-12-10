@@ -546,6 +546,22 @@ def test_v4_explicit_outline_status_tags_precede_keywords(tmp_path: Path) -> Non
     assert not any("湿度是否导致额外漂移" in t for t in followup_texts)
 
 
+def test_comparison_wording_is_reviewed_without_blocking_a_faithful_draft(c03_case: Path) -> None:
+    ledger = inspector.inspect_case(c03_case)
+    draft = (
+        "甲厂纳入120例，缺陷率变化 -14.2%（95% CI: -18.5% 至 -9.9%）；"
+        "乙厂纳入110例，变化 -12.8%（95% CI: -17.4% 至 -8.2%）。"
+        "独立批次85例的变化为 -13.5%（95% CI: -18.0% 至 -9.0%）。"
+        "吞吐量变化 0.8%（95% CI: -1.9% 至 3.5%，p=0.56），无统计学显著差异。"
+        "对绝对效应 ≥8.0% 具备 80% 功效。此项研究采用非随机切换，拟在第三厂区继续验证。"
+    )
+    report = auditor.audit_draft(draft, ledger=ledger)
+    assert report["passed"] is True, report
+    assert set(report["fidelity"]["comparison_terms_to_review"]) == {"独立验证", "分组"}
+    assert any(w["code"] == "ADVISORY_COMPARISON_COVERAGE" for w in report["advisory_warnings"])
+    assert not auditor.audit_draft(draft.replace("非随机切换", "随机分组"), ledger=ledger)["passed"]
+
+
 def test_group_size_review_distinguishes_equal_measurements(c03_case: Path) -> None:
     evidence_path = c03_case.parent / "materials" / "evidence.md"
     with evidence_path.open("a", encoding="utf-8") as evidence:

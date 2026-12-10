@@ -90,7 +90,7 @@ DEFECT_ASSERTION_RE = re.compile(
 _NULL_SYNS = (
     "阴性", "无显著", "未达显著", "无统计学差异", "无统计学意义", "未观察到显著",
     "未观察到统计学显著", "未见显著", "未见统计学显著", "差异不显著", "差异无显著",
-    "差异无统计学", "negative", "null", "not significant", "no significant",
+    "差异无统计学", "无统计学显著差异", "negative", "null", "not significant", "no significant",
 )
 _NONRAND_SYNS = (
     "非随机", "未随机", "未经随机", "并非随机", "非随机分配", "非随机对照", "非随机分组",
@@ -314,6 +314,7 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
         "comparator_inversions": [],
         "ungrounded_numbers": [],
         "missing_boundaries": [],
+        "comparison_terms_to_review": [],
         "boundary_polarity_inversions": [],
         "preserved_boundaries": [],
     }
@@ -405,6 +406,8 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
         seen_groups.add(group_key)
         if any(syn.lower() in draft_lower for syn in synonyms):
             result["preserved_boundaries"].append(sig)
+        elif sig in {"独立验证", "分组"}:
+            result["comparison_terms_to_review"].append(sig)
         else:
             result["missing_boundaries"].append(sig)
 
@@ -431,6 +434,14 @@ def audit_draft(
     purity_issues = _check_purity(draft_text)
     defensive_issues, advisory_warnings = _check_defensive_language(draft_text, ledger)
     fidelity = _check_numeric_and_boundary_fidelity(draft_text, ledger)
+    if fidelity["comparison_terms_to_review"]:
+        terms = ", ".join(fidelity["comparison_terms_to_review"])
+        advisory_warnings.append({
+            "code": "ADVISORY_COMPARISON_COVERAGE",
+            "rule": "comparison_prose",
+            "match": terms,
+            "detail": "Check that the requested groups and independent results are clear from the prose.",
+        })
     if fidelity["missing_key_numbers"]:
         advisory_warnings.append({
             "code": "ADVISORY_OMITTED_NUMBERS",
