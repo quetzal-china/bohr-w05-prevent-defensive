@@ -46,7 +46,7 @@ Use the six slots to check what the task requests and what the records support:
 ## Step 2: Draft Natural Academic Discussion Prose (`/app/work/draft.md`)
 
 Write cohesive, publication-ready Discussion paragraphs directly to `/app/work/draft.md`:
-- Lead with confirmed comparisons and report documented negative results. Read each comparison back against its source: keep the group or stage and outcome together with its sample size, signed estimate, interval and unit where supplied. Attach power and the exact effect threshold to the outcome the records specify.
+- Lead with confirmed comparisons and report documented negative results. Read each comparison back against its source: keep the group or stage and outcome together with its sample size, signed estimate, interval and unit where supplied. When the task asks to preserve the groups, report their recorded sample sizes with each group; an identical measurement elsewhere cannot stand in for a count. Attach power and the exact effect threshold to the outcome the records specify.
 - Explain recorded mechanisms and independent validation findings without extrapolating beyond the materials.
 - State documented real boundaries (scale-up scope, two-stage scope, non-randomized design, power effect range) accurately, neutrally, and once — without stacked hedges or empty disclaimers.
 - Close by transitioning naturally into the author's planned follow-up work.

@@ -12,8 +12,8 @@
   <img src="https://img.shields.io/badge/Bohrium_v3-%235%20%2F%2018%20%C2%B7%2075.00%20pts-16a34a?style=flat-square&logo=github" alt="Bohrium historical rank #5 / 18 · 75.00 pts" />
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/Dependencies-Pure%20Stdlib%20(Zero%20cv2)-0ea5e9?style=flat-square" alt="Pure Python Stdlib" />
-  <img src="https://img.shields.io/badge/Pytest-22%2F22%20Passed-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 22/22 Passed" />
-  <img src="https://img.shields.io/badge/Harbor_Pack-PASS%20(6%20files%20%C2%B7%2065.2%20KB)-6366f1?style=flat-square" alt="Harbor Pack Checked" />
+  <img src="https://img.shields.io/badge/Pytest-23%2F23%20Passed-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 23/23 Passed" />
+  <img src="https://img.shields.io/badge/Harbor_Pack-PASS%20(6%20files%20%C2%B7%2066.5%20KB)-6366f1?style=flat-square" alt="Harbor Pack Checked" />
   <img src="https://img.shields.io/badge/Challenge-Bohrium%20Dec%202026%20Open%20Submission-f59e0b?style=flat-square" alt="Bohrium Challenge Submission" />
 </p>
 
@@ -29,7 +29,7 @@
 ---
 
 > **Bohrium AI Product Challenge (Dec 2026) — W05 赛道实测战绩**
-> 历史榜单快照为 **`#5 / 18`**，最高分 **`75.00 pts`** 来自 v3（`2047f07`，当时已用 `4/5` 次）。当前候选仅有本地验证。全套 `skill/` 仅包含 **6 个纯 UTF-8 文本文件（`65.2 KB`）**，100% Python 标准库零外部依赖，本地 **`22 / 22` pytest 全绿**，严格遵循 `output_mode: natural_text` 纯正文交付规范。
+> 历史榜单快照为 **`#5 / 18`**，最高分 **`75.00 pts`** 来自 v3（`2047f07`，当时已用 `4/5` 次）。当前候选仅有本地验证。全套 `skill/` 仅包含 **6 个纯 UTF-8 文本文件（`66.5 KB`）**，100% Python 标准库零外部依赖，本地 **`23 / 23` pytest 全绿**，严格遵循 `output_mode: natural_text` 纯正文交付规范。
 
 <a id="highlights"></a>
 ## ✨ 核心亮点：守住真实科学边界，从源头杜绝冗余设防与提纲漂移
@@ -65,7 +65,7 @@
 
 1. **Step 0 & Step 1 · `skill/scripts/inspect_evidence.py`**：通读 `input.json` 及全部 `materials`（`evidence.json`、`evidence.md`、`outline.md`），输出 6 槽位结构化证据账本 `evidence_ledger.json`（核心对比与区间、阴性结果与功效范围、机制解释、真实设计边界、作者后续工作、待核实/缺失项），构建已确认专属数值白名单与带上下文/单位/比较符的 `numeric_claims` / `comparator_claims`。
 2. **Step 2 · 需求导向起草与回读核对（参考 `skill/references/ANTI_DEFENSIVE_DRAFTING.md`）**：紧扣 `input.json` 任务要求撰写连贯自然的学术讨论正文至 `/app/work/draft.md`，在起草时将组别、结局和数值一并对照研究记录，并保持收尾计划的前瞻性。
-3. **Step 3 · `skill/scripts/audit_discussion_draft.py`**：执行**单次**硬红线确定性审计——硬拦截格式污染（JSON/表格/前导标题/字数播报）、冗余设防（叠词弱化、空洞自贬、重复套话、待核实项变缺陷）、符号翻转、比较符反转、无据数字编造、真实边界丢失及非随机极性反转；对上下文表述与次要数字遗漏输出非阻断 `ADVISORY WARN`，字数目标不触发循环返工。
+3. **Step 3 · `skill/scripts/audit_discussion_draft.py`**：执行**单次**硬红线确定性审计——硬拦截格式污染（JSON/表格/前导标题/字数播报）、冗余设防（叠词弱化、空洞自贬、重复套话、待核实项变缺陷）、符号翻转、比较符反转、无据数字编造、真实边界丢失及非随机极性反转；对上下文表述与数字遗漏（包括只有同值测量、未见分组样本量的情况）输出非阻断 `ADVISORY WARN`，字数目标不触发循环返工。
 4. **Step 4 · 纯正文交付（`natural_text` v0.10）**：原样输出 `/app/work/draft.md` 完整讨论段落——零前导语、零标题、零结语、零附加表格。
 
 ---
@@ -165,12 +165,12 @@ PYTHONDONTWRITEBYTECODE=1 python3 skill/scripts/audit_discussion_draft.py \
 
 | 验证项 | 命令 | 实测结果 |
 | :--- | :--- | :--- |
-| **全量端到端与对抗单测** | `PYTHONDONTWRITEBYTECODE=1 pytest -v tests/test_w05.py` | **`22 / 22 PASSED`**，覆盖 C01/C02/C03 端到端、符号/比较符/极性翻转、白名单隔离与 `cv2=None` 回归 |
-| **Harbor 打包与 AST 检查** | `PYTHONDONTWRITEBYTECODE=1 python tools/pack_check.py` | **`PACK CHECK PASSED`**（`6 UTF-8 text files`, `65.2 KB total`, pure stdlib, zero `__pycache__`, zero violations） |
+| **全量端到端与对抗单测** | `PYTHONDONTWRITEBYTECODE=1 pytest -v tests/test_w05.py` | **`23 / 23 PASSED`**，覆盖 C01/C02/C03 端到端、符号/比较符/极性翻转、白名单隔离与 `cv2=None` 回归 |
+| **Harbor 打包与 AST 检查** | `PYTHONDONTWRITEBYTECODE=1 python tools/pack_check.py` | **`PACK CHECK PASSED`**（`6 UTF-8 text files`, `66.5 KB total`, pure stdlib, zero `__pycache__`, zero violations） |
 | **端到端命令行演示** | `PYTHONDONTWRITEBYTECODE=1 python examples/demo.py` | **Exit `0`**（Stage 1 拦截全部 7 类硬红线，Stage 2 纯正文 `PASS`，耗时 `66.4 ms`） |
 
 ### 4. 诚实的已知限制（Known Limitations）
-- `audit_discussion_draft.py` 基于确定性规则与词项匹配，按数值和已识别单位核对显式比较符。同单位、同数值但属于不同结局的阈值，组别点估计互换以及隐晦因果漂移，仍需回读记录。
+- `audit_discussion_draft.py` 基于确定性规则与词项匹配，按数值和已识别单位核对显式比较符。同单位、同数值但属于不同结局的阈值，组别点估计互换以及隐晦因果漂移，仍需回读记录。样本量提醒基于数字形式，遇到中文数字或从合计可推得的分组人数时须对照记录。
 - 当特定领域材料使用高度非标准缩写描述核心研究边界时，内置双语边界同义词表（`BOUNDARY_SYNONYM_GROUPS`）可能需要按学科词典补充扩展。
 
 ---
@@ -198,7 +198,7 @@ bohr-w05-prevent-defensive/
 │   ├── before-after.svg                    # 防冗余设防起草效果对比图
 │   └── architecture.svg                    # 4 步确定性闭环架构图
 ├── tests/
-│   └── test_w05.py                         # 22 项端到端、对抗拦截、v3/v4 回归与零依赖测试套件
+│   └── test_w05.py                         # 23 项端到端、对抗拦截、v3/v4 回归与零依赖测试套件
 └── tools/
     └── pack_check.py                       # Harbor 纯 UTF-8 / 纯 stdlib AST 静态合规检查
 ```

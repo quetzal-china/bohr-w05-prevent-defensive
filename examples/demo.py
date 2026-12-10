@@ -218,6 +218,14 @@ def run_demo(out_dir: Path | None = None) -> int:
         )
         assert clean_report["passed"] is True, f"Expected clean draft to PASS, got: {clean_report}"
 
+        equivalent_draft = CLEAN_EVIDENCE_GROUNDED_DRAFT.replace("（n=120）", "（纳入120例）", 1)
+        equivalent_report = auditor.audit_draft(equivalent_draft, ledger=ledger)
+        assert equivalent_report["passed"] and "120" not in equivalent_report["fidelity"]["missing_key_numbers"]
+        omitted_draft = CLEAN_EVIDENCE_GROUNDED_DRAFT.replace("（n=120）", "", 1)
+        omitted_report = auditor.audit_draft(omitted_draft, ledger=ledger)
+        assert "120" in omitted_report["fidelity"]["missing_key_numbers"]
+
+
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
 

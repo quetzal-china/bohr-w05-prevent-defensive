@@ -31,15 +31,15 @@ PVALUE_RE = re.compile(r"\bp\s*[=<>≤≥]\s*0?\.\d+(?:[eE][-+]?\d+)?", re.IGNOR
 SAMPLE_SIZE_RE = re.compile(r"\b[nN]\s*=\s*\d+(?:\s*[,，/]\s*\d+)*")
 PERCENT_RE = re.compile(r"[-+]?\d+(?:\.\d+)?\s*[%‰]")
 NUMBER_UNIT_RE = re.compile(
-    r"[-+]?\d+(?:\.\d+)?\s*(?:g/L|mg/L|mg/mL|μg/mL|ug/mL|mmol/L|mol/L|mM|μM|uM|"
+    r"[-+]?\d+(?:\.\d+)?\s*(?:g/L|mg/L|mg/mL|ng/mL|μg/mL|ug/mL|mmol/L|mol/L|mM|μM|uM|"
     r"kg|g|mg|L|mL|h|hr|hrs|min|s|d|day|days|周|天|小时|分钟|月|年|倍|批|批次|例|株|厂|组|个|%|‰)",
     re.IGNORECASE,
 )
 PLAIN_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])[-+]?\d+(?:\.\d+)?(?![A-Za-z0-9_])")
 COMP_NUM_UNIT_RE = re.compile(
     r"(?P<comp>≥|≤|>=|<=|>|<)?\s*(?P<val>(?<![A-Za-z0-9_])[-+]?\d+(?:\.\d+)?(?![A-Za-z0-9_]))"
-    r"\s*(?:(?P<unit>%|‰|g/L|mg/L|mg/mL|μg/mL|ug/mL|mmol/L|mol/L|mM|μM|uM|"
-    r"kg|g|mg|L|mL|hrs?|h|min|s|days?|d|周|天|小时|分钟|月|年|倍|批次|批|例|株|厂|组|个)(?![A-Za-z]))?",
+    r"\s*(?:(?P<unit>%|‰|g/L|mg/L|mg/mL|ng/mL|μg/mL|ug/mL|mmol/L|mol/L|mM|μM|uM|"
+    r"kg|g|mg|ng|L|mL|hrs?|h|mins?|minutes?|s|days?|d|周|天|小时|分钟|月|年|倍|批次|批|例|株|厂|组|个)(?![A-Za-z]))?",
     re.IGNORECASE,
 )
 

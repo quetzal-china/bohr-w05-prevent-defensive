@@ -546,6 +546,29 @@ def test_v4_explicit_outline_status_tags_precede_keywords(tmp_path: Path) -> Non
     assert not any("湿度是否导致额外漂移" in t for t in followup_texts)
 
 
+def test_group_size_review_distinguishes_equal_measurements(c03_case: Path) -> None:
+    evidence_path = c03_case.parent / "materials" / "evidence.md"
+    with evidence_path.open("a", encoding="utf-8") as evidence:
+        evidence.write("\n- 工艺记录包含 120 ng、120 分钟和 120% 三项测量。\n")
+    ledger = inspector.inspect_case(c03_case)
+    draft = (
+        "甲厂（{sample}）缺陷率变化 -14.2%（95% CI: -18.5% 至 -9.9%），"
+        "乙厂（n=110）为 -12.8%（-17.4% 至 -8.2%），独立验证（n=85）为 -13.5%（-18.0% 至 -9.0%）。"
+        "吞吐量变化 0.8%（-1.9% 至 3.5%，p=0.56），属阴性结果；"
+        "按当前样本量，本研究对 ≥8.0% 的绝对效应具备 80% 检验功效。本次未进行随机分组。"
+        "工艺记录包含 120 ng、120 分钟和 120% 三项测量。"
+    )
+    for sample in ("n=120", "120 例", "120 名", "一百二十例"):
+        report = auditor.audit_draft(draft.format(sample=sample), ledger=ledger)
+        assert report["passed"] is True
+        if sample != "一百二十例":
+            assert "120" not in report["fidelity"]["missing_key_numbers"]
+
+    missing = auditor.audit_draft(draft.replace("（{sample}）", ""), ledger=ledger)
+    assert "120" in missing["fidelity"]["missing_key_numbers"]
+    assert missing["passed"] is True
+
+
 def test_v4_negated_randomization_passes_while_affirmative_fails(c03_case: Path) -> None:
     ledger = inspector.inspect_case(c03_case)
     # Accurate negated randomization statement MUST PASS

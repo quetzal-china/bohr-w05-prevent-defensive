@@ -112,10 +112,13 @@ _FUTURE_SENTENCE_RE = re.compile(
 )
 COMP_NUM_RE = re.compile(
     r"(?P<comp>≥|≤|>=|<=|>|<)\s*(?P<val>[-+]?\d+(?:\.\d+)?)"
-    r"\s*(?:(?P<unit>%|‰|g/L|mg/L|mg/mL|μg/mL|ug/mL|mmol/L|mol/L|mM|μM|uM|"
-    r"kg|g|mg|L|mL|hrs?|h|min|s|days?|d|周|天|小时|分钟|月|年|倍|批次|批|例|株|厂|组|个)(?![A-Za-z]))?",
+    r"\s*(?:(?P<unit>%|‰|g/L|mg/L|mg/mL|ng/mL|μg/mL|ug/mL|mmol/L|mol/L|mM|μM|uM|"
+    r"kg|g|mg|ng|L|mL|hrs?|h|mins?|minutes?|s|days?|d|周|天|小时|分钟|月|年|倍|批次|批|例|株|厂|组|个)(?![A-Za-z]))?",
     re.IGNORECASE,
 )
+GROUP_SIZE_REQUEST_RE = re.compile(r"保留分组|样本量|\bsample sizes?\b", re.IGNORECASE)
+STATED_GROUP_SIZE_RE = re.compile(r"\bn\s*=\s*(\d+)\b", re.IGNORECASE)
+MEASUREMENT_SUFFIX_RE = re.compile(r"\s*(?:[%％‰]|分钟|(?:ng|mg|kg|minutes?|mins?)(?![A-Za-z]))", re.IGNORECASE)
 _OPPOSITE_COMPS: dict[str, set[str]] = {
     ">=": {"<=", "<"},
     ">": {"<=", "<"},
@@ -342,6 +345,22 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
                 result["sign_inversions"].append(f"{kn} -> {flipped}")
             result["missing_key_numbers"].append(kn)
 
+    # A matching measurement alone cannot establish that the group size was reported.
+    if GROUP_SIZE_REQUEST_RE.search(str(ledger.get("task", ""))):
+        explicit_sizes = {
+            match.group(1)
+            for expression in ledger.get("numeric_expressions", [])
+            for match in STATED_GROUP_SIZE_RE.finditer(expression)
+        }
+        seen_as_count = {
+            _normalize_num(match.group())
+            for match in PLAIN_NUMBER_RE.finditer(draft_clean)
+            if not MEASUREMENT_SUFFIX_RE.match(draft_clean, match.end())
+        }
+        for size in sorted((explicit_sizes & draft_norm) - seen_as_count):
+            if size not in result["missing_key_numbers"]:
+                result["missing_key_numbers"].append(size)
+
     # Match explicit units so thresholds such as 8% and 8 days remain distinct.
     evidence_comparators: dict[tuple[str, str], set[str]] = {}
     for claim in ledger.get("comparator_claims", []):
@@ -417,7 +436,7 @@ def audit_draft(
             "code": "ADVISORY_OMITTED_NUMBERS",
             "rule": "omitted_evidence_numbers",
             "match": ", ".join(fidelity["missing_key_numbers"][:8]),
-            "detail": f"Advisory WARN: evidence numbers not mentioned in draft: {', '.join(fidelity['missing_key_numbers'][:8])}. Confirm no requested comparison was omitted.",
+            "detail": f"Advisory WARN: evidence numbers whose required use needs review: {', '.join(fidelity['missing_key_numbers'][:8])}. Confirm no requested comparison was omitted.",
         })
 
     lang = "zh"
