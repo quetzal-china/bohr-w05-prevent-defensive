@@ -240,7 +240,7 @@ def test_purity_blocks_markdown_self_eval_table_and_word_count(c01_case: Path) -
     assert "WORD_COUNT_ANNOUNCEMENT" in codes
 
 
-def test_blocks_redundant_defensive_cliches_and_stacked_hedging(c01_case: Path) -> None:
+def test_redundant_style_gets_advisory_review(c01_case: Path) -> None:
     ledger = inspector.inspect_case(c01_case)
     bad = (
         "本研究结果可能或许在一定程度上初步表明，改进工艺使产物浓度达到 42.6 g/L（95% CI: 39.8–45.4 g/L），"
@@ -249,8 +249,8 @@ def test_blocks_redundant_defensive_cliches_and_stacked_hedging(c01_case: Path) 
         "未来仍需进一步大规模研究验证，今后尚需更大规模研究证实。"
     )
     report = auditor.audit_draft(bad, ledger=ledger)
-    assert report["passed"] is False
-    codes = {i["code"] for i in report["defensive_issues"]}
+    assert report["passed"] is True
+    codes = {i["code"] for i in report["advisory_warnings"] if i["match"]}
     assert "STACKED_HEDGING" in codes
     assert "EMPTY_SELF_DEPRECATION" in codes
     assert "REPEATED_DEFENSIVE_CLICHE" in codes
@@ -367,16 +367,29 @@ def test_public_case_inputs_report_missing_materials_gracefully() -> None:
         assert len(ledger["missing_materials"]) == 3
 
 
-def test_english_defensive_cliches_blocked() -> None:
+def test_english_style_gets_advisory_review() -> None:
     bad_en = (
         "These results may possibly suggest a yield gain, though this study has several inherent limitations "
         "and must be viewed with extreme caution. Further large-scale studies are warranted."
     )
     report = auditor.audit_draft(bad_en, ledger=None)
-    assert report["passed"] is False
-    codes = {i["code"] for i in report["defensive_issues"]}
+    assert report["passed"] is True
+    codes = {i["code"] for i in report["advisory_warnings"]}
     assert "STACKED_HEDGING" in codes
     assert "EMPTY_SELF_DEPRECATION" in codes
+
+
+def test_grounded_quotation_with_hedging_remains_deliverable(tmp_path: Path) -> None:
+    wording = "These preliminary results may possibly reflect normal batch variation."
+    input_path = _make_case(
+        tmp_path, "R01", "Draft the scope of interpretation in English.",
+        {"calibration_note": wording}, "The authors documented the quoted caution in the calibration note.", "",
+    )
+    ledger = inspector.inspect_case(input_path)
+    report = auditor.audit_draft(f'The calibration note states: "{wording}"', ledger=ledger)
+    assert report["passed"] is True
+    assert not report["defensive_issues"]
+    assert any(item["match"] == "may possibly" for item in report["advisory_warnings"])
 
 
 def test_c03_real_boundaries_negative_power_nonrandomized_zero_false_alarms(c03_case: Path) -> None:

@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Bohrium_v3-%235%20%2F%2018%20%C2%B7%2075.00%20pts-16a34a?style=flat-square&logo=github" alt="Bohrium historical rank #5 / 18 · 75.00 pts" />
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/Dependencies-Pure%20Stdlib%20(Zero%20cv2)-0ea5e9?style=flat-square" alt="Pure Python Stdlib" />
-  <img src="https://img.shields.io/badge/Pytest-29%2F29%20Passed-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 29/29 Passed" />
+  <img src="https://img.shields.io/badge/Pytest-30%2F30%20Passed-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 30/30 Passed" />
   <img src="https://img.shields.io/badge/Harbor_Pack-PASS%20(6%20files%20%C2%B7%2067.2%20KB)-6366f1?style=flat-square" alt="Harbor Pack Checked" />
   <img src="https://img.shields.io/badge/Challenge-Bohrium%20Dec%202026%20Open%20Submission-f59e0b?style=flat-square" alt="Bohrium Challenge Submission" />
 </p>
@@ -65,7 +65,7 @@
 
 1. **Step 0 & Step 1 · `skill/scripts/inspect_evidence.py`**：通读 `input.json` 及全部 `materials`（`evidence.json`、`evidence.md`、`outline.md`），输出 6 槽位结构化证据账本 `evidence_ledger.json`（核心对比与区间、阴性结果与功效范围、机制解释、真实设计边界、作者后续工作、待核实/缺失项），构建已确认专属数值白名单与带上下文/单位/比较符的 `numeric_claims` / `comparator_claims`。
 2. **Step 2 · 需求导向起草与回读核对（参考 `skill/references/ANTI_DEFENSIVE_DRAFTING.md`）**：紧扣 `input.json` 任务要求撰写连贯自然的学术讨论正文至 `/app/work/draft.md`，在起草时将组别、结局和数值一并对照研究记录，并保持收尾计划的前瞻性。
-3. **Step 3 · `skill/scripts/audit_discussion_draft.py`**：执行**单次**硬红线确定性审计——硬拦截格式污染（JSON/表格/前导标题/字数播报）、冗余设防（叠词弱化、空洞自贬、重复套话、待核实项变缺陷）、符号翻转、比较符反转、无据数字编造、真实边界丢失及非随机极性反转；对上下文表述、组别或独立验证的词语匹配及数字遗漏（包括只有同值测量、未见分组样本量的情况）输出非阻断 `ADVISORY WARN`，字数目标不触发循环返工。
+3. **Step 3 · `skill/scripts/audit_discussion_draft.py`**：单次核验格式、事实和边界。硬拦截格式污染、待核实项变成既成缺陷、符号或比较符反转、无据数字及确定的边界反转。叠词、空泛自贬、重复套话以及部分覆盖疑点标为非阻断 `WARN`。逐处读取语境以保留合法引语和必要限定，编辑压缩确实重复的措辞；字数目标不触发循环返工。
 4. **Step 4 · 纯正文交付（`natural_text` v0.10）**：原样输出 `/app/work/draft.md` 完整讨论段落——零前导语、零标题、零结语、零附加表格。
 
 ---
@@ -90,18 +90,19 @@ Evidence Ledger: case=DEMO-W05 | confirmed_nums=21 | unverified_excluded=['77.5'
 Tag Precedence : [后续工作] -> followup_work(1) | [待核实] -> unverified_or_pending(1)
 
 [STAGE 1] Defective & Over-Hedged Draft -> audit_discussion_draft.py
-  Gate Verdict : FAIL (BLOCKED) | Hard Failure Categories=7 | purity(2), defensive_language(7), sign_inversions(1), comparator_inversions(1), ungrounded_numbers(3), missing_boundaries(1), boundary_polarity_inversions(1)
-  +--------------------+---------+---------------------------------------------------------------------------------------------------+
-  | Hard Gate          | Status  | Deterministic Violation Caught                                                                    |
-  +--------------------+---------+---------------------------------------------------------------------------------------------------+
-  | Purity Gate        | BLOCKED | META_PREAMBLE, WORD_COUNT_ANNOUNCEMENT                                                            |
-  | Anti-Defensive     | BLOCKED | EMPTY_SELF_DEPRECATION, REPEATED_DEFENSIVE_CLICHE, STACKED_HEDGING, UNVERIFIED_TURNED_INTO_DEFECT |
-  | Sign Fidelity      | BLOCKED | -14.2 -> 14.2                                                                                     |
-  | Comparator Gate    | BLOCKED | >=8 -> <=8                                                                                        |
-  | Number Whitelist   | BLOCKED | Ungrounded: 14.2, 77.5, 310                                                                       |
-  | Boundary Retention | BLOCKED | Missing: 非随机                                                                                   |
-  | Boundary Polarity  | BLOCKED | Nonrandomized misstated as randomized                                                             |
-  +--------------------+---------+---------------------------------------------------------------------------------------------------+
+  Gate Verdict : FAIL (BLOCKED) | Hard Failure Categories=7 | purity(2), defensive_language(1), sign_inversions(1), comparator_inversions(1), ungrounded_numbers(3), missing_boundaries(1), boundary_polarity_inversions(1)
+  +--------------------+---------+----------------------------------------+
+  | Hard Gate          | Status  | Deterministic Violation Caught         |
+  +--------------------+---------+----------------------------------------+
+  | Purity Gate        | BLOCKED | META_PREAMBLE, WORD_COUNT_ANNOUNCEMENT |
+  | Evidence Claim     | BLOCKED | UNVERIFIED_TURNED_INTO_DEFECT          |
+  | Sign Fidelity      | BLOCKED | -14.2 -> 14.2                          |
+  | Comparator Gate    | BLOCKED | >=8 -> <=8                             |
+  | Number Whitelist   | BLOCKED | Ungrounded: 14.2, 77.5, 310            |
+  | Boundary Retention | BLOCKED | Missing: 非随机                        |
+  | Boundary Polarity  | BLOCKED | Nonrandomized misstated as randomized  |
+  +--------------------+---------+----------------------------------------+
+  Style Review (WARN, non-blocking): EMPTY_SELF_DEPRECATION, REPEATED_DEFENSIVE_CLICHE, STACKED_HEDGING
 
 [STAGE 2] Clean Evidence-Grounded Pure Prose -> audit_discussion_draft.py
   Gate Verdict : PASS (APPROVED) | Hard Failures=0 | Advisory Warnings=0 | Length=605 chars (target 500-700, ok)
@@ -198,7 +199,7 @@ bohr-w05-prevent-defensive/
 │   ├── before-after.svg                    # 防冗余设防起草效果对比图
 │   └── architecture.svg                    # 4 步确定性闭环架构图
 ├── tests/
-│   └── test_w05.py                         # 29 项端到端、语义边界回归及零依赖测试
+│   └── test_w05.py                         # 30 项端到端、语义边界回归及零依赖测试
 └── tools/
     └── pack_check.py                       # Harbor 纯 UTF-8 / 纯 stdlib AST 静态合规检查
 ```

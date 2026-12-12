@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Deterministic single-pass hard-red-line auditor for scientific discussion drafts (W05 v2).
 
-Pure Python standard library only. Checks hard red lines ONLY (no word-count micro-tuning):
+Pure Python standard library only. Separates hard errors from editorial review:
 1. Purity gate: blocks JSON wrapping, Markdown tables, self-eval/change/source tables,
    fenced code blocks, leading preambles/titles ("以下是...", "## 讨论", "讨论："),
    and terminal word-count announcements.
 2. Evidence & numeric fidelity: blocks ungrounded numeric claims and explicit contradictions
    of recorded results, and flags coverage that needs source review.
-3. Calibrated anti-defensive scanner: blocks stacked hedging, empty self-deprecation,
-   repeated mechanical caution/future-work clichés, and unverified outline items turned
-   into stated defects — while explicitly allowing neutral, once-and-done real scientific
-   boundaries (scale-up scope, two-stage scope, non-randomized design, null result + power range).
+3. Calibrated anti-defensive scanner: flags stacked hedging, empty self-deprecation and
+   repeated clichés for editorial review. Claims that turn unverified outline items into
+   stated defects are blocked as evidence errors.
 """
 
 from __future__ import annotations
@@ -245,20 +244,20 @@ def _check_defensive_language(
 
     for name, pat in STACKED_HEDGE_PATTERNS:
         for m in pat.finditer(draft):
-            issues.append({
+            advisory_warnings.append({
                 "code": "STACKED_HEDGING",
                 "rule": name,
                 "match": m.group(0),
-                "detail": f"Redundant stacked hedging detected: '{m.group(0)}'. Use a single calibrated claim.",
+                "detail": f"Review possible stacked hedging: '{m.group(0)}'. Use a single qualification when it preserves the evidence.",
             })
 
     for name, pat in EMPTY_SELF_DEPRECATION_PATTERNS:
         for m in pat.finditer(draft):
-            issues.append({
+            advisory_warnings.append({
                 "code": "EMPTY_SELF_DEPRECATION",
                 "rule": name,
                 "match": m.group(0),
-                "detail": f"Empty self-deprecation/apologetic hedging detected: '{m.group(0)}'.",
+                "detail": f"Review possible empty self-deprecation: '{m.group(0)}'. Retain documented limitations and relevant quotations.",
             })
 
     cliche_hits: list[tuple[str, str]] = []
@@ -267,11 +266,11 @@ def _check_defensive_language(
             cliche_hits.append((name, m.group(0)))
 
     if len(cliche_hits) >= 2:
-        issues.append({
+        advisory_warnings.append({
             "code": "REPEATED_DEFENSIVE_CLICHE",
             "rule": "repeated_cliches",
             "match": "; ".join(h[1] for h in cliche_hits[:4]),
-            "detail": f"Repeated mechanical caution/future-research clichés ({len(cliche_hits)} occurrences). Replace with one grounded follow-up transition.",
+            "detail": f"Review repeated caution/future-work phrasing ({len(cliche_hits)} matches). Consolidate repetition and keep distinct supported plans.",
         })
     elif len(cliche_hits) == 1:
         name, matched = cliche_hits[0]

@@ -253,9 +253,9 @@ def run_demo(out_dir: Path | None = None) -> int:
         purity_codes = sorted({i["code"] for i in bad_report["purity_issues"]})
         if purity_codes:
             bad_rows.append(["Purity Gate", "BLOCKED", ", ".join(purity_codes)])
-        def_codes = sorted({i["code"] for i in bad_report["defensive_issues"]})
-        if def_codes:
-            bad_rows.append(["Anti-Defensive", "BLOCKED", ", ".join(def_codes)])
+        evidence_codes = sorted({i["code"] for i in bad_report["defensive_issues"]})
+        if evidence_codes:
+            bad_rows.append(["Evidence Claim", "BLOCKED", ", ".join(evidence_codes)])
         fid = bad_report["fidelity"]
         if fid["sign_inversions"]:
             bad_rows.append(["Sign Fidelity", "BLOCKED", ", ".join(fid["sign_inversions"])])
@@ -268,6 +268,9 @@ def run_demo(out_dir: Path | None = None) -> int:
         if fid["boundary_polarity_inversions"]:
             bad_rows.append(["Boundary Polarity", "BLOCKED", "Nonrandomized misstated as randomized"])
         print(_render_table(["Hard Gate", "Status", "Deterministic Violation Caught"], bad_rows))
+        style_codes = {"STACKED_HEDGING", "EMPTY_SELF_DEPRECATION", "REPEATED_DEFENSIVE_CLICHE"}
+        flagged_style = sorted({i["code"] for i in bad_report["advisory_warnings"]} & style_codes)
+        print(f"  Style Review (WARN, non-blocking): {', '.join(flagged_style)}")
         print()
 
         # Stage 2 showcase table
