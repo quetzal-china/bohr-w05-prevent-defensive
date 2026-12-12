@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Bohrium_v3-%235%20%2F%2018%20%C2%B7%2075.00%20pts-16a34a?style=flat-square&logo=github" alt="Bohrium historical rank #5 / 18 · 75.00 pts" />
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/Dependencies-Pure%20Stdlib%20(Zero%20cv2)-0ea5e9?style=flat-square" alt="Pure Python Stdlib" />
-  <img src="https://img.shields.io/badge/Pytest-24%2F24%20Passed-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 24/24 Passed" />
+  <img src="https://img.shields.io/badge/Pytest-29%2F29%20Passed-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 29/29 Passed" />
   <img src="https://img.shields.io/badge/Harbor_Pack-PASS%20(6%20files%20%C2%B7%2067.2%20KB)-6366f1?style=flat-square" alt="Harbor Pack Checked" />
   <img src="https://img.shields.io/badge/Challenge-Bohrium%20Dec%202026%20Open%20Submission-f59e0b?style=flat-square" alt="Bohrium Challenge Submission" />
 </p>
@@ -41,7 +41,7 @@
 | **提纲“待核实提问”漂移成既成研究缺陷**：把合作者备注的 `[待核实]` 湿度/饮食提问写成“未能排除的明显混杂缺陷” | **显式标签优先的 6 槽位账本（`inspect_evidence.py`）**：严格按 `[后续工作]`/`[待核实]`/`[设计边界]`/`[已确认]` 显式标签优先分流，将未验证数字与议题隔离至 `unverified_or_pending`，并在审计阶段硬拦截 `UNVERIFIED_TURNED_INTO_DEFECT` |
 | **任务字数要求与待核实数字污染数值白名单**：把 `input.json` 中的 `350–500 字` 或提纲假设值 `77.5%` 混入合法数据 | **已确认证据专属白名单**：`all_allowed_numbers` 仅采自 `evidence.json` + `evidence.md`（剔除元数据字段、任务字数与待核实问句数字），跨来源完整保留每一次数值出现及其上下文、单位与比较符 |
 | **负号、比较符与非随机极性静默翻转**：把 `-14.2%` 写成 `+14.2%`、`≥8.0%` 反转为 `≤8.0%`，或把非随机设计误写成“随机分组” | **三向保真硬门控（`audit_discussion_draft.py`）**：保留 ASCII `-` 与 Unicode `−` (`U+2212`) 严格比对拦截 `sign_inversions`；按数值与已识别单位核对阈值方向 `comparator_inversions`；放行准确否定（`本次未进行随机分组`）同时硬拦截肯定式 `boundary_polarity_inversions` |
-| **一刀切防设防误杀真实科学边界**：为追求“不退让”而删去非随机、放大验证、阴性结果与 80% 功效范围，或误拦合理上下文提示 | **真实边界双语同义保护 + 提醒分级**：缺失非随机等记录边界触发 `missing_boundaries` 硬拦截；对叠词弱化/空洞自贬/重复套话硬拦截，而将有据上下文表述（如“值得注意的是，长期结局尚待随访。”）与数字遗漏提示降级为非阻断 `ADVISORY WARN` |
+| **漏掉关键设计边界或误拦自然阴性表述** | **按原始结局回读**：缺失非随机等记录边界触发 `missing_boundaries`。缺少常见阴性措辞时提示逐项核对结局与解释；在复述已记录的跨零区间后直接断言达到统计学显著时硬拦截。 |
 | **交付格式污染与终端字数死循环**：正文外包裹 JSON、附带 `## 讨论` / `以下是正文：` / 自评表 / `全文共 380 字` 播报，或反复多轮数字符 | **零污染 `natural_text` v0.10 门控 + 单次审计**：硬拦截 JSON 包裹、代码围栏、Markdown 表格、前导标题与字数播报；字数仅作非阻断编辑参考，单次审计通过即直接交付纯正文 |
 | **隔离沙箱依赖冲突**：依赖 `cv2`、`numpy` 等第三方轮子在受限评测容器中崩溃 | **100% Python 标准库零依赖**：仅用 `argparse`、`json`、`re`、`pathlib`、`sys`，经 `sys.modules["cv2"] = None` 回归测试与 `pack_check.py` AST 静态检查锁死 |
 
@@ -198,7 +198,7 @@ bohr-w05-prevent-defensive/
 │   ├── before-after.svg                    # 防冗余设防起草效果对比图
 │   └── architecture.svg                    # 4 步确定性闭环架构图
 ├── tests/
-│   └── test_w05.py                         # 24 项端到端、对抗拦截、v3/v4 回归与零依赖测试套件
+│   └── test_w05.py                         # 29 项端到端、语义边界回归及零依赖测试
 └── tools/
     └── pack_check.py                       # Harbor 纯 UTF-8 / 纯 stdlib AST 静态合规检查
 ```

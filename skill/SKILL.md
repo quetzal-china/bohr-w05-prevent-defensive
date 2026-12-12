@@ -64,7 +64,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 /skills/weekly-skill/scripts/audit_discussion_
   --out /app/work/audit_report.json
 ```
 
-Read any flagged item against the source and correct clear problems in the draft. For omission warnings, check requested details such as sample sizes and the scope of power. Preserve supported qualifications and natural phrasing where the group and independent comparison are already clear. Proceed without rerunning the audit or counting words.
+Read any flagged item against the source and correct clear problems in the draft. Check each requested negative outcome with its own estimate and interval. An interval spanning zero can explain the negative result in natural prose. State which smaller effects the power threshold leaves unresolved. Preserve supported qualifications and natural phrasing where the comparisons are clear. Proceed without rerunning the audit or counting words.
 
 ---
 

@@ -605,6 +605,30 @@ def test_v4_negated_randomization_passes_while_affirmative_fails(c03_case: Path)
     assert len(bad["fidelity"]["boundary_polarity_inversions"]) >= 1
 
 
+@pytest.mark.parametrize(("outcome", "review", "inversion"), [
+    ("吞吐量变化 0.8%（95% CI: −1.9% 至 +3.5%，p=0.56），未达到统计学显著。", True, False),
+    ("吞吐量变化 0.8%（95% CI: −1.9% 至 +3.5%），估计区间跨零。", True, False),
+    ("", True, False),
+    ("吞吐量变化 0.8%（95% CI: −1.9% 至 +3.5%，p=0.56），达到统计学显著。", True, True),
+    ("吞吐量变化 0.8%（95% CI: −1.9% 至 +3.5%），缺陷率下降达到统计学显著。", True, False),
+])
+def test_negative_outcome_review_and_direct_inversion(
+    c03_case: Path, outcome: str, review: bool, inversion: bool,
+) -> None:
+    ledger = inspector.inspect_case(c03_case)
+    draft = (
+        "甲厂（n=120）与乙厂（n=110）缺陷率变化分别为 -14.2%（95% CI: -18.5% 至 -9.9%）与 "
+        "-12.8%（95% CI: -17.4% 至 -8.2%），独立验证（n=85）为 -13.5%（95% CI: -18.0% 至 -9.0%）。"
+        + outcome + "按当前样本量对 ≥8.0% 的吞吐量效应具备 80% 检验功效。本次未进行随机分组。"
+    )
+    report = auditor.audit_draft(draft, ledger=ledger)
+    assert report["passed"] is not inversion
+    assert bool(report["fidelity"]["negative_result_inversions"]) is inversion
+    codes = {item["code"] for item in report["advisory_warnings"]}
+    assert ("ADVISORY_NEGATIVE_RESULT_COVERAGE" in codes) is review
+    assert "阴性结果" not in report["fidelity"]["missing_boundaries"]
+
+
 def test_v4_context_dependent_noteworthy_phrase_is_advisory_warn(c02_case: Path) -> None:
     ledger = inspector.inspect_case(c02_case)
     draft = (

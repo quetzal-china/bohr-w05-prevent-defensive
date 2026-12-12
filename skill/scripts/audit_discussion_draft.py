@@ -5,9 +5,8 @@ Pure Python standard library only. Checks hard red lines ONLY (no word-count mic
 1. Purity gate: blocks JSON wrapping, Markdown tables, self-eval/change/source tables,
    fenced code blocks, leading preambles/titles ("以下是...", "## 讨论", "讨论："),
    and terminal word-count announcements.
-2. Evidence & numeric fidelity: verifies key evidence numbers/intervals/negative results
-   are covered, blocks fabricated/ungrounded numeric claims, and verifies documented real
-   boundaries are preserved (never silently deleted).
+2. Evidence & numeric fidelity: blocks ungrounded numeric claims and explicit contradictions
+   of recorded results, and flags coverage that needs source review.
 3. Calibrated anti-defensive scanner: blocks stacked hedging, empty self-deprecation,
    repeated mechanical caution/future-work clichés, and unverified outline items turned
    into stated defects — while explicitly allowing neutral, once-and-done real scientific
@@ -91,6 +90,22 @@ _NULL_SYNS = (
     "阴性", "无显著", "未达显著", "无统计学差异", "无统计学意义", "未观察到显著",
     "未观察到统计学显著", "未见显著", "未见统计学显著", "差异不显著", "差异无显著",
     "差异无统计学", "无统计学显著差异", "negative", "null", "not significant", "no significant",
+)
+_NULL_BOUNDARY_SIGNALS = {"阴性结果", "negative", "无显著", "未达显著"}
+_CI_NUMBER = r"[-+]?\d+(?:\.\d+)?"
+_CI_UNIT = r"(?:[%‰]|[A-Za-zµμ]+(?:/[A-Za-zµμ]+)?)"
+_DIFFERENCE_CI_RE = re.compile(
+    rf"(?P<level>95|99)\s*%\s*(?:CI|置信区间)\s*[:：]?\s*"
+    rf"(?P<lower>{_CI_NUMBER})\s*(?P<lower_unit>{_CI_UNIT})?\s*(?:至|到|–|—|\bto\b)\s*"
+    rf"(?P<upper>{_CI_NUMBER})\s*(?P<upper_unit>{_CI_UNIT})?",
+    re.IGNORECASE,
+)
+_AFFIRM_SIGNIFICANCE_RE = re.compile(
+    r"\s*(?:[,，;；]\s*p\s*=\s*\d+(?:\.\d+)?\s*)?[)）]?\s*[,，]\s*"
+    r"(?:(?:差异)?(?:达到|具有|有)统计学显著(?:性|差异)?|"
+    r"(?:the\s+difference\s+was|was)\s+statistically\s+significant)"
+    r"(?=[。；，.!;,\n]|\s*$)",
+    re.IGNORECASE,
 )
 _NONRAND_SYNS = (
     "非随机", "未随机", "未经随机", "并非随机", "非随机分配", "非随机对照", "非随机分组",
@@ -307,6 +322,14 @@ def _canonical_comp(raw: str) -> str:
     return {"≥": ">=", "≤": "<=", ">=": ">=", "<=": "<=", ">": ">", "<": "<"}.get(raw.strip(), "")
 
 
+def _cross_zero_interval(match: re.Match[str]) -> tuple[str, str, str, str] | None:
+    lower, upper = (_normalize_num(match.group(key)) for key in ("lower", "upper"))
+    lower_unit, upper_unit = ((match.group(key) or "").lower() for key in ("lower_unit", "upper_unit"))
+    if float(lower) < 0 < float(upper) and (not lower_unit or not upper_unit or lower_unit == upper_unit):
+        return match.group("level"), lower, upper, lower_unit or upper_unit
+    return None
+
+
 def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | None) -> dict[str, Any]:
     result: dict[str, Any] = {
         "missing_key_numbers": [],
@@ -315,6 +338,8 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
         "ungrounded_numbers": [],
         "missing_boundaries": [],
         "comparison_terms_to_review": [],
+        "negative_result_to_review": False,
+        "negative_result_inversions": [],
         "boundary_polarity_inversions": [],
         "preserved_boundaries": [],
     }
@@ -408,8 +433,26 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
             result["preserved_boundaries"].append(sig)
         elif sig in {"独立验证", "分组"}:
             result["comparison_terms_to_review"].append(sig)
+        elif sig in _NULL_BOUNDARY_SIGNALS:
+            result["negative_result_to_review"] = True
         else:
             result["missing_boundaries"].append(sig)
+
+    # Only block a direct affirmative interpretation of a reproduced, recorded interval.
+    # Other kinds of omission or reversal need source review at the outcome level.
+    source_contexts = {claim.get("context", "") for claim in ledger.get("numeric_claims", [])}
+    null_intervals = {
+        interval
+        for context in source_contexts
+        if any(word in context.lower() for word in _NULL_SYNS) or "未达到统计学显著" in context
+        for match in _DIFFERENCE_CI_RE.finditer(_normalize_minus_and_ranges(context))
+        if (interval := _cross_zero_interval(match)) is not None
+    }
+    if null_intervals:
+        for match in _DIFFERENCE_CI_RE.finditer(draft_clean):
+            affirmation = _AFFIRM_SIGNIFICANCE_RE.match(draft_clean, match.end())
+            if affirmation and _cross_zero_interval(match) in null_intervals:
+                result["negative_result_inversions"].append(draft_clean[match.start():affirmation.end()])
 
     # Guard against polarity inversion on non-randomized design (e.g., claiming the current study was randomized)
     if has_nonrand_signal:
@@ -441,6 +484,13 @@ def audit_draft(
             "rule": "comparison_prose",
             "match": terms,
             "detail": "Check that the requested groups and independent results are clear from the prose.",
+        })
+    if fidelity["negative_result_to_review"]:
+        advisory_warnings.append({
+            "code": "ADVISORY_NEGATIVE_RESULT_COVERAGE",
+            "rule": "negative_outcome_prose",
+            "match": "",
+            "detail": "Compare each documented negative outcome with the draft. Check the outcome, estimate, interval and interpretation against the source. An equivalent statement is fine.",
         })
     if fidelity["missing_key_numbers"]:
         advisory_warnings.append({
@@ -492,6 +542,8 @@ def audit_draft(
         hard_failures.append(f"missing_boundaries({len(fidelity['missing_boundaries'])})")
     if fidelity["boundary_polarity_inversions"]:
         hard_failures.append(f"boundary_polarity_inversions({len(fidelity['boundary_polarity_inversions'])})")
+    if fidelity["negative_result_inversions"]:
+        hard_failures.append(f"negative_result_inversions({len(fidelity['negative_result_inversions'])})")
 
     passed = len(hard_failures) == 0
     return {
@@ -531,6 +583,8 @@ def _print_report(report: dict[str, Any]) -> None:
         print(f"  [BOUNDARY FAIL] Documented boundaries missing from draft: {', '.join(fid['missing_boundaries'])}")
     if fid["boundary_polarity_inversions"]:
         print(f"  [POLARITY INVERSION FAIL] Non-randomized study misstated as randomized: {'; '.join(fid['boundary_polarity_inversions'])}")
+    if fid["negative_result_inversions"]:
+        print(f"  [NEGATIVE RESULT INVERSION FAIL] Recorded interval read as statistically significant: {'; '.join(fid['negative_result_inversions'])}")
     for warn in report.get("advisory_warnings", []):
         print(f"  [ADVISORY WARN] {warn['code']}: {warn['detail']}")
     if fid["preserved_boundaries"]:
