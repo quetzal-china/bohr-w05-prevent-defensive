@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Bohrium_v3-%235%20%2F%2018%20%C2%B7%2075.00%20pts-16a34a?style=flat-square&logo=github" alt="Bohrium historical rank #5 / 18 · 75.00 pts" />
+  <img src="https://img.shields.io/badge/Bohrium_best-75.00%20pts-16a34a?style=flat-square&logo=github" alt="Bohrium best final score 75.00 pts" />
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/Dependencies-Pure%20Stdlib%20(Zero%20cv2)-0ea5e9?style=flat-square" alt="Pure Python Stdlib" />
   <img src="https://img.shields.io/badge/Pytest-37%2F37%20Passed-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 37/37 Passed" />
-  <img src="https://img.shields.io/badge/Harbor_Pack-PASS%20(6%20files%20%C2%B7%2067.2%20KB)-6366f1?style=flat-square" alt="Harbor Pack Checked" />
+  <img src="https://img.shields.io/badge/Harbor_Pack-PASS%20(6%20files%20%C2%B7%2072.3%20KB)-6366f1?style=flat-square" alt="Harbor Pack Checked" />
   <img src="https://img.shields.io/badge/Challenge-Bohrium%20Dec%202026%20Open%20Submission-f59e0b?style=flat-square" alt="Bohrium Challenge Submission" />
 </p>
 
@@ -29,7 +29,7 @@
 ---
 
 > **Bohrium AI Product Challenge (Dec 2026) — W05 赛道实测战绩**
-> 历史榜单快照为 **`#5 / 18`**，最高分 **`75.00 pts`** 来自 v3（`2047f07`，当时已用 `4/5` 次）。当前候选仅有本地验证。全套 `skill/` 仅包含 **6 个纯 UTF-8 文本文件（`67.2 KB`）**，100% Python 标准库零外部依赖，本地 **`24 / 24` pytest 全绿**，严格遵循 `output_mode: natural_text` 纯正文交付规范。
+> 2026 年 12 月 12 日，Bohrium 受理第 5 次提交 `158103`。截至北京时间 22:00，该次仍在排队，尚无终分。已出分的最高成绩为 **75.00 分**，来自 `153009`。当前 Skill 包含 **6 个 UTF-8 文本文件（72.3 KB）**，只使用 Python 标准库，**37 项测试**全部通过。
 
 <a id="highlights"></a>
 ## ✨ 核心亮点：守住真实科学边界，从源头杜绝冗余设防与提纲漂移
@@ -144,13 +144,13 @@ PYTHONDONTWRITEBYTECODE=1 python3 skill/scripts/audit_discussion_draft.py \
 <a id="benchmarks"></a>
 ## 📊 真实评测、演进轨迹与本地验证
 
-### 1. Bohrium 历史榜单快照（Dec 2026）
+### 1. Bohrium 提交记录（2026 年 12 月 12 日 22:00，北京时间）
 
 | 指标 | 实测结果 | 说明 |
 | :--- | :--- | :--- |
-| **Live Rank** | **`#5 / 18`** | W05 赛道实测排名 |
-| **Live Score** | **`75.00 pts`** | v3（`2047f07`）的历史最高成绩 |
-| **Quota Used** | **`4 / 5`** | 通过 `v1 → v2 → v3 → v4` 四轮定向迭代达成 |
+| **第 5 次提交** | `158103`，排队中 | `1c0d1bf`，尚无终分 |
+| **已出分最高成绩** | **75.00 分** | `153009`，v3（`2047f07`） |
+| **已用配额** | **5 / 5** | 第 5 次提交的上传回执 |
 
 ### 2. 版本演进轨迹（对应真实 Git 提交）
 
@@ -160,15 +160,15 @@ PYTHONDONTWRITEBYTECODE=1 python3 skill/scripts/audit_discussion_draft.py \
 | **`v2`** | `660ea2c` | 升级 **6 槽位证据账本**、校准真实边界零误报规则，上线零前导语纯正文门控 |
 | **`v3`** | `2047f07` | 引入 **带符号数值翻转拦截**（支持 Unicode `−`）、**非随机极性锁** 与 **已确认专属数值白名单** |
 | **`v4`** | `ca37787` | 上线 **比较符反转硬拦截**（`≥8.0% → ≤8.0%`）、**提纲显式标签优先分流**、准确否定随机表述放行与上下文短语非阻断 `WARN` 分级 |
-| **候选** | 本地验证 | 恢复六槽起草指引，保护待核实状态，并按数值及已识别单位核对显式阈值 |
+| **`v5`** | `1c0d1bf` | 按结局复核阴性表达，区分修辞提醒与事实错误，逐处验证显式百分比换算 |
 
 ### 3. 本地自动化验证命令与实测结果
 
 | 验证项 | 命令 | 实测结果 |
 | :--- | :--- | :--- |
-| **全量端到端与对抗单测** | `PYTHONDONTWRITEBYTECODE=1 pytest -v tests/test_w05.py` | **`24 / 24 PASSED`**，覆盖 C01/C02/C03 端到端、符号/比较符/极性翻转、白名单隔离与 `cv2=None` 回归 |
-| **Harbor 打包与 AST 检查** | `PYTHONDONTWRITEBYTECODE=1 python tools/pack_check.py` | **`PACK CHECK PASSED`**（`6 UTF-8 text files`, `67.2 KB total`, pure stdlib, zero `__pycache__`, zero violations） |
-| **端到端命令行演示** | `PYTHONDONTWRITEBYTECODE=1 python examples/demo.py` | **Exit `0`**（Stage 1 拦截全部 7 类硬红线，Stage 2 纯正文 `PASS`，耗时 `66.4 ms`） |
+| **全量端到端与回归测试** | `PYTHONDONTWRITEBYTECODE=1 pytest -v tests/test_w05.py` | **37 / 37 通过**，覆盖事实反转、阴性结果、修辞提醒和显式百分比换算 |
+| **Harbor 打包与 AST 检查** | `PYTHONDONTWRITEBYTECODE=1 python tools/pack_check.py` | **通过**，6 个 UTF-8 文件，共 72.3 KB |
+| **端到端命令行演示** | `PYTHONDONTWRITEBYTECODE=1 python examples/demo.py` | **Exit `0`**。含事实或格式错误的稿件被拦截，修辞项显示为提醒，合格正文通过 |
 
 ### 4. 诚实的已知限制（Known Limitations）
 - `audit_discussion_draft.py` 基于确定性规则与词项匹配，按数值和已识别单位核对显式比较符。同单位、同数值但属于不同结局的阈值，组别点估计互换以及隐晦因果漂移，仍需回读记录。样本量提醒基于数字形式，遇到中文数字或从合计可推得的分组人数时须对照记录。
