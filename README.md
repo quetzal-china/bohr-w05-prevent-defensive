@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Bohrium_v3-%235%20%2F%2018%20%C2%B7%2075.00%20pts-16a34a?style=flat-square&logo=github" alt="Bohrium historical rank #5 / 18 · 75.00 pts" />
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/Dependencies-Pure%20Stdlib%20(Zero%20cv2)-0ea5e9?style=flat-square" alt="Pure Python Stdlib" />
-  <img src="https://img.shields.io/badge/Pytest-30%2F30%20Passed-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 30/30 Passed" />
+  <img src="https://img.shields.io/badge/Pytest-37%2F37%20Passed-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 37/37 Passed" />
   <img src="https://img.shields.io/badge/Harbor_Pack-PASS%20(6%20files%20%C2%B7%2067.2%20KB)-6366f1?style=flat-square" alt="Harbor Pack Checked" />
   <img src="https://img.shields.io/badge/Challenge-Bohrium%20Dec%202026%20Open%20Submission-f59e0b?style=flat-square" alt="Bohrium Challenge Submission" />
 </p>
@@ -199,7 +199,7 @@ bohr-w05-prevent-defensive/
 │   ├── before-after.svg                    # 防冗余设防起草效果对比图
 │   └── architecture.svg                    # 4 步确定性闭环架构图
 ├── tests/
-│   └── test_w05.py                         # 30 项端到端、语义边界回归及零依赖测试
+│   └── test_w05.py                         # 37 项端到端、语义边界回归及零依赖测试
 └── tools/
     └── pack_check.py                       # Harbor 纯 UTF-8 / 纯 stdlib AST 静态合规检查
 ```

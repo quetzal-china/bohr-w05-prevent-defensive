@@ -64,7 +64,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 /skills/weekly-skill/scripts/audit_discussion_
   --out /app/work/audit_report.json
 ```
 
-Read any flagged item against the source and correct clear problems in the draft. For style warnings, read the whole sentence and its surrounding context. Trim stacked hedges, unsupported self-deprecation and repeated caution while preserving necessary qualifications, documented limitations, quotations and distinct follow-up plans. Check each requested negative outcome with its own estimate and interval. An interval spanning zero can explain the negative result in natural prose. State which smaller effects the power threshold leaves unresolved. Proceed without rerunning the audit or counting words.
+Read any flagged item against the source and correct clear problems in the draft. For style warnings, read the whole sentence and its surrounding context. Trim stacked hedges, unsupported self-deprecation and repeated caution while preserving necessary qualifications, documented limitations, quotations and distinct follow-up plans. Check each requested negative outcome with its own estimate and interval. An interval spanning zero can explain the negative result in natural prose. State which smaller effects the power threshold leaves unresolved. For an explicitly calculated percentage, verify that both operands belong to the stated group, outcome and sample. Proceed without rerunning the audit or counting words.
 
 ---
 

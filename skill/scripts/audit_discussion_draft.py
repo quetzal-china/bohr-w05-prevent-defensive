@@ -18,6 +18,7 @@ import argparse
 import json
 import re
 import sys
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -166,6 +167,11 @@ BOUNDARY_SYNONYM_GROUPS: dict[str, tuple[str, ...]] = {
 }
 
 PLAIN_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])[-+]?\d+(?:\.\d+)?(?![A-Za-z0-9_])")
+_RATIO_NUMBER = r"[-+]?[0-9]+(?:\.[0-9]+)?"
+EXPLICIT_PERCENTAGE_RE = re.compile(
+    rf"(?<![A-Za-z0-9_./+*×÷=-])(?P<numerator>{_RATIO_NUMBER})\s*[/÷]\s*"
+    rf"(?P<denominator>{_RATIO_NUMBER})\s*=\s*(?P<percentage>{_RATIO_NUMBER})\s*[%％]"
+)
 CI_LEVEL_RE = re.compile(r"(?:95|99)\s*%\s*(?:CI|置信区间)", re.IGNORECASE)
 CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff]")
 
@@ -335,6 +341,8 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
         "sign_inversions": [],
         "comparator_inversions": [],
         "ungrounded_numbers": [],
+        "verified_percentage_calculations": [],
+        "invalid_percentage_calculations": [],
         "missing_boundaries": [],
         "comparison_terms_to_review": [],
         "negative_result_to_review": False,
@@ -346,8 +354,8 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
         return result
 
     draft_clean = _normalize_minus_and_ranges(draft)
-    draft_nums_raw = PLAIN_NUMBER_RE.findall(draft_clean)
-    draft_norm = {_normalize_num(n) for n in draft_nums_raw}
+    draft_numbers = list(PLAIN_NUMBER_RE.finditer(draft_clean))
+    draft_norm = {_normalize_num(number.group()) for number in draft_numbers}
 
     evidence_nums = ledger.get("canonical_numbers", [])
     allowed_nums = {_normalize_num(n) for n in ledger.get("all_allowed_numbers", [])}
@@ -379,7 +387,7 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
         }
         seen_as_count = {
             _normalize_num(match.group())
-            for match in PLAIN_NUMBER_RE.finditer(draft_clean)
+            for match in draft_numbers
             if not MEASUREMENT_SUFFIX_RE.match(draft_clean, match.end())
         }
         for size in sorted((explicit_sizes & draft_norm) - seen_as_count):
@@ -407,8 +415,27 @@ def _check_numeric_and_boundary_fidelity(draft: str, ledger: dict[str, Any] | No
             if entry not in result["comparator_inversions"]:
                 result["comparator_inversions"].append(entry)
 
-    for n in draft_nums_raw:
-        norm = _normalize_num(n)
+    verified_percentage_spans = set()
+    for calculation in EXPLICIT_PERCENTAGE_RE.finditer(draft_clean):
+        numerator = _normalize_num(calculation.group("numerator"))
+        denominator = _normalize_num(calculation.group("denominator"))
+        percentage = calculation.group("percentage")
+        if numerator not in allowed_nums or denominator not in allowed_nums:
+            reason = "an operand is absent from the evidence"
+        elif not Fraction(denominator):
+            reason = "the denominator is zero"
+        elif 100 * Fraction(numerator) / Fraction(denominator) != Fraction(percentage):
+            reason = "the exact percentage does not equal 100 times the quotient"
+        else:
+            verified_percentage_spans.add(calculation.span("percentage"))
+            result["verified_percentage_calculations"].append(calculation.group())
+            continue
+        result["invalid_percentage_calculations"].append({"expression": calculation.group(), "reason": reason})
+
+    for number in draft_numbers:
+        if number.span() in verified_percentage_spans:
+            continue
+        norm = _normalize_num(number.group())
         if norm in allowed_nums:
             continue
         if norm.isdigit() and 1 <= int(norm) <= 9:
@@ -476,6 +503,13 @@ def audit_draft(
     purity_issues = _check_purity(draft_text)
     defensive_issues, advisory_warnings = _check_defensive_language(draft_text, ledger)
     fidelity = _check_numeric_and_boundary_fidelity(draft_text, ledger)
+    for calculation in fidelity["verified_percentage_calculations"]:
+        advisory_warnings.append({
+            "code": "ADVISORY_DERIVED_PERCENTAGE_SOURCE",
+            "rule": "explicit_percentage_calculation",
+            "match": calculation,
+            "detail": "The equation is exact and both operands occur in the records. Verify they belong to the stated group and outcome and that the denominator uses the correct sample.",
+        })
     if fidelity["comparison_terms_to_review"]:
         terms = ", ".join(fidelity["comparison_terms_to_review"])
         advisory_warnings.append({
@@ -537,6 +571,8 @@ def audit_draft(
         hard_failures.append(f"comparator_inversions({len(fidelity['comparator_inversions'])})")
     if fidelity["ungrounded_numbers"]:
         hard_failures.append(f"ungrounded_numbers({len(fidelity['ungrounded_numbers'])})")
+    if fidelity["invalid_percentage_calculations"]:
+        hard_failures.append(f"invalid_percentage_calculations({len(fidelity['invalid_percentage_calculations'])})")
     if fidelity["missing_boundaries"]:
         hard_failures.append(f"missing_boundaries({len(fidelity['missing_boundaries'])})")
     if fidelity["boundary_polarity_inversions"]:
@@ -578,6 +614,8 @@ def _print_report(report: dict[str, Any]) -> None:
         print(f"  [COMPARATOR INVERSION FAIL] Reversed threshold comparators: {', '.join(fid['comparator_inversions'])}")
     if fid["ungrounded_numbers"]:
         print(f"  [FABRICATION FAIL] Ungrounded numbers not in confirmed evidence: {', '.join(fid['ungrounded_numbers'])}")
+    for item in fid["invalid_percentage_calculations"]:
+        print(f"  [PERCENTAGE FAIL] {item['expression']}: {item['reason']}.")
     if fid["missing_boundaries"]:
         print(f"  [BOUNDARY FAIL] Documented boundaries missing from draft: {', '.join(fid['missing_boundaries'])}")
     if fid["boundary_polarity_inversions"]:

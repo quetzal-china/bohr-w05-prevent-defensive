@@ -278,6 +278,28 @@ def test_blocks_missing_key_numbers_and_fabricated_numbers(c01_case: Path) -> No
     assert "31.2" in report["fidelity"]["missing_key_numbers"]
 
 
+@pytest.mark.parametrize(("text", "valid_count", "invalid_count", "ungrounded"), [
+    ("改进流程的重载比例为 15 ÷ 20 = 75%。", 1, 0, []),
+    ("以已记录的 0.3 / 0.4 = 75.0％ 描述样本比例。", 1, 0, []),
+    ("改进流程重载比例为 15 ÷ 20 = 75%，另一个指标为 75%。", 1, 0, ["75"]),
+    ("另一个指标为 75%，改进流程重载比例为 15 ÷ 20 = 75%。", 1, 0, ["75"]),
+    ("改进流程重载比例为 15 ÷ 20 = 80%。", 0, 1, []),
+    ("改进流程重载比例为 15 ÷ 0 = 75%。", 0, 1, ["75"]),
+    ("改进流程重载比例为 3 ÷ 4 = 75%。", 0, 1, ["75"]),
+])
+def test_explicit_percentage_verification_is_local(
+    text: str, valid_count: int, invalid_count: int, ungrounded: list[str],
+) -> None:
+    evidence_nums = ["15", "20", "0", "0.3", "0.4", "80"]
+    ledger = {"canonical_numbers": evidence_nums, "all_allowed_numbers": evidence_nums}
+    report = auditor.audit_draft(text, ledger=ledger)
+    assert len(report["fidelity"]["verified_percentage_calculations"]) == valid_count
+    assert len(report["fidelity"]["invalid_percentage_calculations"]) == invalid_count
+    assert report["fidelity"]["ungrounded_numbers"] == ungrounded
+    assert report["passed"] is (not invalid_count and not ungrounded)
+    assert sum(w["code"] == "ADVISORY_DERIVED_PERCENTAGE_SOURCE" for w in report["advisory_warnings"]) == valid_count
+
+
 def test_blocks_deleted_real_design_boundary(c03_case: Path) -> None:
     ledger = inspector.inspect_case(c03_case)
     # Includes numbers but deletes the non-randomized design boundary completely
