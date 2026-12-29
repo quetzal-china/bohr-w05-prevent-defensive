@@ -9,27 +9,30 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Bohrium_best-75.00%20pts-16a34a?style=flat-square&logo=github" alt="Bohrium best final score 75.00 pts" />
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
-  <img src="https://img.shields.io/badge/Dependencies-Pure%20Stdlib%20(Zero%20cv2)-0ea5e9?style=flat-square" alt="Pure Python Stdlib" />
-  <img src="https://img.shields.io/badge/Pytest-37%2F37%20Passed-22c55e?style=flat-square&logo=pytest&logoColor=white" alt="Pytest 37/37 Passed" />
-  <img src="https://img.shields.io/badge/Harbor_Pack-PASS%20(6%20files%20%C2%B7%2072.3%20KB)-6366f1?style=flat-square" alt="Harbor Pack Checked" />
-  <img src="https://img.shields.io/badge/Challenge-Bohrium%20Dec%202026%20Open%20Submission-f59e0b?style=flat-square" alt="Bohrium Challenge Submission" />
+  <img src="https://img.shields.io/badge/Bohrium_Best-75.00%20pts%20%C2%B7%205%2F5%20Submitted-2B5E4E?style=flat-square&labelColor=141413" alt="Bohrium best final score 75.00 pts" />
+  <img src="https://img.shields.io/badge/Python-3.10%2B%20Pure%20Stdlib-55524C?style=flat-square&labelColor=141413" alt="Python 3.10+ Pure Stdlib" />
+  <img src="https://img.shields.io/badge/Pytest-37%2F37%20Passed-2B5E4E?style=flat-square&labelColor=141413" alt="Pytest 37/37 Passed" />
+  <img src="https://img.shields.io/badge/Harbor_Pack-6%20UTF--8%20Files%20%C2%B7%2072.3%20KiB-C85D3E?style=flat-square&labelColor=141413" alt="Harbor Pack Checked" />
 </p>
 
 <p align="center">
-  <a href="#highlights">✨ 核心亮点</a> ·
-  <a href="#before-after">🔍 效果对比</a> ·
-  <a href="#architecture">🏗️ 系统架构</a> ·
-  <a href="#quickstart">⚡ 快速演示</a> ·
-  <a href="#benchmarks">📊 真实评测与验证</a> ·
-  <a href="#structure">📁 仓库结构</a>
+  <a href="#highlights">核心亮点</a> ·
+  <a href="#before-after">效果对比</a> ·
+  <a href="#architecture">系统架构</a> ·
+  <a href="#quickstart">快速演示</a> ·
+  <a href="#benchmarks">真实评测与验证</a> ·
+  <a href="#structure">仓库结构</a>
 </p>
+
+```bash
+# 1-line offline demo (pure Python 3.10+ stdlib, zero external dependencies)
+python -B examples/demo.py
+```
 
 ---
 
 > **Bohrium AI Product Challenge (Dec 2026) — W05 赛道实测战绩**
-> 截至北京时间 2026 年 12 月 13 日 10:29，第 5 次提交 [158103](https://play.bohrium.com/api/attempts/158103) 终分为 **67.33 分**，最高成绩仍为第 3 次提交 [153009](https://play.bohrium.com/api/attempts/153009) 的 **75.00 分**。已用完 5 次提交机会。当前 Skill 包含 **6 个 UTF-8 文本文件（72.3 KB）**，只使用 Python 标准库，**37 项测试**全部通过。
+> 截至北京时间 2026 年 12 月 13 日 10:29，第 5 次提交 [158103](https://play.bohrium.com/api/attempts/158103) 终分为 **67.33 分**，最高成绩仍为第 3 次提交 [153009](https://play.bohrium.com/api/attempts/153009) 的 **75.00 分**。已用完 5 次提交机会。当前 Skill 包含 **6 个 UTF-8 文本文件（72.3 KiB）**，只使用 Python 标准库，**37 项测试**全部通过。
 
 <a id="highlights"></a>
 ## ✨ 核心亮点：守住真实科学边界，从源头杜绝冗余设防与提纲漂移
@@ -167,7 +170,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 skill/scripts/audit_discussion_draft.py \
 | 验证项 | 命令 | 实测结果 |
 | :--- | :--- | :--- |
 | **全量端到端与回归测试** | `PYTHONDONTWRITEBYTECODE=1 pytest -v tests/test_w05.py` | **37 / 37 通过**，覆盖事实反转、阴性结果、修辞提醒和显式百分比换算 |
-| **Harbor 打包与 AST 检查** | `PYTHONDONTWRITEBYTECODE=1 python tools/pack_check.py` | **通过**，6 个 UTF-8 文件，共 72.3 KB |
+| **Harbor 打包与 AST 检查** | `PYTHONDONTWRITEBYTECODE=1 python tools/pack_check.py` | **通过**，6 个 UTF-8 文件，共 72.3 KiB |
 | **端到端命令行演示** | `PYTHONDONTWRITEBYTECODE=1 python examples/demo.py` | **Exit `0`**。含事实或格式错误的稿件被拦截，修辞项显示为提醒，合格正文通过 |
 
 ### 4. 诚实的已知限制（Known Limitations）

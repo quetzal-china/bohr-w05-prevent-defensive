@@ -1,69 +1,88 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
-  <title id="title">W05 drafting pipeline</title>
-  <desc id="desc">Four stages from evidence inspection through drafting, a single audit and pure Discussion prose.</desc>
-  <style>
-    text{font-family:system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif}
-    .label,.code{font-family:'JetBrains Mono',ui-monospace,Consolas,monospace}
-    .label{font-size:12px;letter-spacing:1.7px;font-weight:700;fill:#0F625C}
-    .heading{font-size:38px;letter-spacing:-1px;font-weight:750;fill:#17243A}
-    .intro{font-size:17px;fill:#475569}
-    .stage{font-size:21px;font-weight:750;fill:#17243A}
-    .code{font-size:12px;font-weight:700;fill:#0F625C}
-    .body{font-size:15px;fill:#334155}
-    .num{font-size:13px;font-weight:800;fill:#FFF}
-    .contract{font-size:14px;font-weight:650;fill:#17243A}
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="architecture-title architecture-desc">
+  <title id="architecture-title">Bohr W05 · Ledger-First Drafting Pipeline</title>
+  <desc id="architecture-desc">A four-stage deterministic pipeline builds a six-slot evidence ledger, drafts a cohesive discussion, audits the draft once for hard violations and style warnings, and emits the discussion verbatim as natural text. The package uses the Python standard library, passed all 37 pytest tests, and passed pack_check.</desc>
+  <style type="text/css">
+    .serif { font-family: Georgia, 'Source Han Serif SC', 'Noto Serif CJK SC', FangSong_GB2312, STFangsong, 'Songti SC', 'Times New Roman', serif; }
+    .mono { font-family: 'JetBrains Mono', 'SF Mono', Consolas, 'Liberation Mono', ui-monospace, monospace; }
+    .stage-title { font-size: 21px; font-weight: 700; fill: #141413; }
+    .stage-number { font-size: 11px; letter-spacing: .8px; fill: #7A756B; }
+    .stage-copy { font-size: 15px; fill: #55524C; }
   </style>
-  <rect x="1" y="1" width="1198" height="498" rx="16" fill="#FAFBFC" stroke="#E2E8F0"/>
-  <text x="48" y="50" class="label">W05 / ARCHITECTURE</text>
-  <text x="47" y="99" class="heading">From research records to Discussion prose</text>
-  <text x="48" y="132" class="intro">A confirmed evidence ledger anchors the draft and its single-pass audit.</text>
 
-  <g>
-    <rect x="48" y="172" width="258" height="211" rx="12" fill="#FFF" stroke="#D5DEE9"/>
-    <rect x="64" y="187" width="30" height="29" rx="8" fill="#0F625C"/>
-    <text x="75" y="207" class="num">1</text>
-    <text x="64" y="246" class="stage">Inspect evidence</text>
-    <text x="64" y="272" class="code">inspect_evidence.py</text>
-    <text x="64" y="302" class="body">Read input.json and all</text>
-    <text x="64" y="321" class="body">listed research materials.</text>
-    <text x="64" y="340" class="body">Index confirmed values</text>
-    <text x="64" y="359" class="body">and outline status.</text>
+  <rect x="1" y="1" width="1198" height="378" rx="16" fill="#FAF9F6" stroke="#DED9CE" stroke-width="1.2"/>
+  <text x="48" y="58" class="mono" font-size="11" letter-spacing="1.25" fill="#C85D3E">W05 / LEDGER-FIRST DRAFTING PIPELINE</text>
+  <text x="48" y="100" class="serif" font-size="34" font-weight="700" letter-spacing="-.7" fill="#141413">Six-Slot Evidence Ledger, Drafting &amp; Single-Pass Hard-Line Audit</text>
+
+  <g fill="#FFFFFF" stroke="#E3DED3" stroke-width="1.1">
+    <rect x="48" y="124" width="258" height="158" rx="9"/>
+    <rect x="330" y="124" width="258" height="158" rx="9"/>
+    <rect x="612" y="124" width="258" height="158" rx="9"/>
+    <rect x="894" y="124" width="258" height="158" rx="9"/>
   </g>
-  <g>
-    <rect x="330" y="172" width="258" height="211" rx="12" fill="#FFF" stroke="#D5DEE9"/>
-    <rect x="346" y="187" width="30" height="29" rx="8" fill="#0F625C"/>
-    <text x="357" y="207" class="num">2</text>
-    <text x="346" y="246" class="stage">Draft &amp; read back</text>
-    <text x="346" y="272" class="code">draft.md</text>
-    <text x="346" y="302" class="body">Shape the Discussion</text>
-    <text x="346" y="321" class="body">around the requested task.</text>
-    <text x="346" y="340" class="body">Check signs, comparators,</text>
-    <text x="346" y="359" class="body">entities and design scope.</text>
+  <g fill="none" stroke="#7A756B" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M310 203h16m-4-4 4 4-4 4"/>
+    <path d="M592 203h16m-4-4 4 4-4 4"/>
+    <path d="M874 203h16m-4-4 4 4-4 4"/>
   </g>
-  <g>
-    <rect x="612" y="172" width="258" height="211" rx="12" fill="#FFF" stroke="#D5DEE9"/>
-    <rect x="628" y="187" width="30" height="29" rx="8" fill="#0F625C"/>
-    <text x="639" y="207" class="num">3</text>
-    <text x="628" y="246" class="stage">Audit once</text>
-    <text x="628" y="272" class="code">audit_discussion_draft.py</text>
-    <text x="628" y="302" class="body">Check purity, polarity,</text>
-    <text x="628" y="321" class="body">comparator direction and</text>
-    <text x="628" y="340" class="body">unsupported claims.</text>
-    <text x="628" y="359" class="body">Review advisory warnings.</text>
+
+  <g class="mono stage-number">
+    <text x="66" y="157">01</text>
+    <text x="348" y="157">02</text>
+    <text x="630" y="157">03</text>
+    <text x="912" y="157">04</text>
   </g>
-  <g>
-    <rect x="894" y="172" width="258" height="211" rx="12" fill="#FFF" stroke="#D5DEE9"/>
-    <rect x="910" y="187" width="30" height="29" rx="8" fill="#0F625C"/>
-    <text x="921" y="207" class="num">4</text>
-    <text x="910" y="246" class="stage">Deliver prose</text>
-    <text x="910" y="272" class="code">natural_text v0.10</text>
-    <text x="910" y="302" class="body">Return the exact draft</text>
-    <text x="910" y="321" class="body">as Discussion paragraphs.</text>
-    <text x="910" y="340" class="body">Keep the planned next</text>
-    <text x="910" y="359" class="body">step prospective.</text>
+  <g class="serif stage-title">
+    <text x="90" y="159">LEDGER</text>
+    <text x="372" y="159">DRAFT</text>
+    <text x="654" y="159">AUDIT</text>
+    <text x="936" y="159">DELIVER</text>
   </g>
-  <path d="M309 277h17m-5-5 5 5-5 5m270-5h17m-5-5 5 5-5 5m270-5h17m-5-5 5 5-5 5" fill="none" stroke="#0F625C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="48" y="409" width="1104" height="54" rx="10" fill="#E4F6F3" stroke="#B2D9D1"/>
-  <text x="65" y="442" class="label">NATURAL_TEXT v0.10</text>
-  <text x="257" y="442" class="contract">Discussion body only. The final reply reproduces the exact prose in draft.md.</text>
+
+  <g stroke-width="1.1">
+    <rect x="66" y="170" width="222" height="24" rx="5" fill="#F3F0E8" stroke="#DDD7CA"/>
+    <rect x="348" y="170" width="222" height="24" rx="5" fill="#F3F0E8" stroke="#DDD7CA"/>
+    <rect x="630" y="170" width="222" height="24" rx="5" fill="#FBF0EC" stroke="#E8C4B6"/>
+    <rect x="912" y="170" width="222" height="24" rx="5" fill="#EEF5F1" stroke="#C1D8CD"/>
+  </g>
+  <g class="mono" font-size="11" fill="#55524C">
+    <text x="80" y="186">inspect_evidence.py</text>
+    <text x="362" y="186">ANTI_DEFENSIVE_DRAFTING.md</text>
+    <text x="644" y="186">audit_discussion_draft.py</text>
+    <text x="926" y="186" fill="#2B5E4E">natural_text v0.10</text>
+  </g>
+
+  <g class="serif stage-copy">
+    <text x="66" y="215">
+      <tspan x="66" y="215">Parse evidence &amp; outline.</tspan>
+      <tspan x="66" y="231">Build six tagged slots.</tspan>
+      <tspan x="66" y="247">Keep <tspan xml:lang="zh-Hans" fill="#C85D3E">[待核实]</tspan> numbers off</tspan>
+      <tspan x="66" y="263">the whitelist.</tspan>
+    </text>
+    <text x="348" y="215">
+      <tspan x="348" y="215">Write a cohesive academic</tspan>
+      <tspan x="348" y="231">Discussion to draft.md. Preserve</tspan>
+      <tspan x="348" y="247">negative outcomes and</tspan>
+      <tspan x="348" y="263">prospective next steps.</tspan>
+    </text>
+    <text x="630" y="215">
+      <tspan x="630" y="215">Block wrappers, sign/comparator</tspan>
+      <tspan x="630" y="231">flips, ungrounded numbers, and</tspan>
+      <tspan x="630" y="247">polarity inversions.</tspan>
+      <tspan x="630" y="263" fill="#9B6A26">Style alerts are WARN.</tspan>
+    </text>
+    <text x="912" y="215">
+      <tspan x="912" y="215">Emit pure Discussion prose</tspan>
+      <tspan x="912" y="231">verbatim, free of meta-preamble,</tspan>
+      <tspan x="912" y="247">headings, and word-count loops.</tspan>
+    </text>
+  </g>
+
+  <rect x="48" y="298" width="1104" height="38" rx="7" fill="#F3F0E8" stroke="#DDD7CA" stroke-width="1.1"/>
+  <path d="M324 307v20M600 307v20M876 307v20" fill="none" stroke="#E4DFD4" stroke-width="1.1"/>
+  <g class="mono" font-size="11.5" text-anchor="middle" fill="#55524C">
+    <text x="186" y="321">100% Pure Python Stdlib (zero cv2)</text>
+    <text x="462" y="321" fill="#2B5E4E">37/37 pytest passed</text>
+    <text x="738" y="321">6 UTF-8 files (72.3 KiB)</text>
+    <text x="1014" y="321" fill="#2B5E4E" font-weight="700">pack_check PASS</text>
+  </g>
 </svg>
