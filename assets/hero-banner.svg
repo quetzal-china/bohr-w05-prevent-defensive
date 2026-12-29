@@ -1,58 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 340" role="img" aria-labelledby="title desc">
-  <title id="title">Anti-Defensive Scientific Discussion Drafting</title>
-  <desc id="desc">Bohrium challenge W05. Evidence and outline feed a ledger that protects signed estimates and comparators through drafting and audit.</desc>
-  <defs>
-    <linearGradient id="slate" x2="1" y2="1">
-      <stop stop-color="#0B1220"/>
-      <stop offset="1" stop-color="#132038"/>
-    </linearGradient>
-    <pattern id="dots" patternUnits="userSpaceOnUse" width="18" height="18">
-      <circle cx="3" cy="3" r="1" fill="#A7B8CE" opacity=".14"/>
-    </pattern>
-  </defs>
-  <style>
-    text{font-family:system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif}
-    .label,.bigToken{font-family:'JetBrains Mono',ui-monospace,Consolas,monospace}
-    .label{font-size:12px;letter-spacing:2px;font-weight:700;fill:#5EEAD4}
-    .headline{font-size:44px;letter-spacing:-1.5px;font-weight:750;fill:#F8FAFC}
-    .sub{font-size:19px;fill:#94A3B8}
-    .pill{font-size:14px;font-weight:700;fill:#F8FAFC}
-    .micro{font-size:12px;font-weight:650;fill:#CBD5E1}
-    .bigToken{font-size:23px;font-weight:650;fill:#A7F3D0}
-    .foot{font-size:12px;fill:#94A3B8}
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">Bohr W05 · Anti-Defensive Scientific Discussion Drafting</title>
+  <desc id="hero-desc">Bohr W05 drafts direct academic discussions from a six-slot confirmed evidence ledger with sign and polarity locks. The historical best was 75.00 points, all 37 pytest tests passed, and the pure standard-library package contains six files totaling 72.3 KiB. The ledger tracks signed effects, null results and power, grounded mechanisms, design bounds, prospective follow-up, and isolated pending evidence.</desc>
+  <style type="text/css">
+    .serif { font-family: Georgia, 'Source Han Serif SC', 'Noto Serif CJK SC', FangSong_GB2312, STFangsong, 'Songti SC', 'Times New Roman', serif; }
+    .mono { font-family: 'JetBrains Mono', 'SF Mono', Consolas, 'Liberation Mono', ui-monospace, monospace; }
+    .headline { font-size: 38px; font-weight: 700; letter-spacing: -.85px; fill: #141413; }
+    .metric { font-size: 23px; font-weight: 700; fill: #141413; }
+    .slot-title { font-size: 13.5px; font-weight: 700; fill: #141413; }
   </style>
-  <rect x="1" y="1" width="1198" height="338" rx="16" fill="url(#slate)" stroke="#34445B"/>
-  <rect x="2" y="2" width="1196" height="336" rx="16" fill="url(#dots)"/>
-  <rect x="56" y="24" width="88" height="8" rx="4" fill="#5EEAD4" opacity=".18"/>
-  <rect x="56" y="26" width="88" height="4" rx="2" fill="#5EEAD4"/>
-  <text x="56" y="58" class="label">BOHRIUM AI PRODUCT CHALLENGE / W05</text>
-  <text x="54" y="111" class="headline">Anti-Defensive Scientific</text>
-  <text x="54" y="159" class="headline">Discussion Drafting</text>
-  <text x="56" y="199" class="sub">Draft from confirmed research records. Preserve signed</text>
-  <text x="56" y="225" class="sub">results and scope in publication-ready Discussion prose.</text>
 
-  <rect x="56" y="254" width="169" height="34" rx="17" fill="#1B2A41" stroke="#41536C"/>
-  <text x="71" y="276" class="pill">Best final: 75.00 pts</text>
-  <rect x="239" y="254" width="141" height="34" rx="17" fill="#1B2A41" stroke="#41536C"/>
-  <text x="254" y="276" class="pill">5 / 5 quota used</text>
-  <rect x="394" y="254" width="191" height="34" rx="17" fill="#1B2A41" stroke="#41536C"/>
-  <text x="409" y="276" class="pill">37 / 37 pytest passed</text>
-  <text x="56" y="315" class="foot">Python stdlib · zero external deps · 6 UTF-8 files / 72.3 KB</text>
+  <rect x="1" y="1" width="1198" height="338" rx="16" fill="#FAF9F6" stroke="#DED9CE" stroke-width="1.2"/>
+  <text x="48" y="60" class="mono" font-size="11" letter-spacing="1.25" fill="#C85D3E">BOHR W05 · ANTI-DEFENSIVE DISCUSSION DRAFTING</text>
+  <text x="48" y="109" class="serif headline">
+    <tspan x="48" y="109">Anti-Defensive Scientific</tspan>
+    <tspan x="48" y="151">Discussion Drafting</tspan>
+  </text>
+  <text x="48" y="187" class="serif" font-size="16.5" fill="#55524C">
+    <tspan x="48" y="187">Draft direct academic discussions from a 6-slot confirmed evidence ledger</tspan>
+    <tspan x="48" y="210">with sign &amp; polarity locks.</tspan>
+  </text>
 
-  <rect x="760" y="53" width="392" height="234" rx="14" fill="#111C2E" stroke="#41536C"/>
-  <text x="788" y="87" class="label">CONFIRMED EVIDENCE LEDGER</text>
-  <rect x="788" y="114" width="157" height="124" rx="10" fill="#17283B" stroke="#365264"/>
-  <text x="804" y="139" class="micro">Records + outline</text>
-  <path d="M805 159h94m-94 16h79m-79 17h94m-94 17h54" fill="none" stroke="#7892A6" stroke-width="2" stroke-linecap="round"/>
-  <circle cx="919" cy="159" r="4" fill="#5EEAD4"/>
-  <circle cx="919" cy="175" r="4" fill="#5EEAD4"/>
-  <circle cx="919" cy="192" r="4" fill="none" stroke="#FBBF24"/>
-  <circle cx="919" cy="209" r="4" fill="none" stroke="#FBBF24"/>
-  <path d="M951 177h27m-6-6 6 6-6 6" fill="none" stroke="#5EEAD4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="989" y="114" width="135" height="124" rx="10" fill="#17333B" stroke="#47766F"/>
-  <text x="1004" y="139" class="micro">Draft + audit</text>
-  <text x="1004" y="174" class="bigToken">−0.45</text>
-  <path d="M1004 187h102" stroke="#47766F"/>
-  <text x="1004" y="209" class="bigToken">&gt;=8.0%</text>
-  <text x="788" y="263" class="foot">Regression examples · sign and threshold</text>
+  <g fill="#FFFFFF" stroke="#E3DED3" stroke-width="1.1">
+    <rect x="48" y="236" width="200" height="60" rx="8"/>
+    <rect x="262" y="236" width="200" height="60" rx="8"/>
+    <rect x="476" y="236" width="200" height="60" rx="8"/>
+  </g>
+  <g class="serif metric">
+    <text x="64" y="264">75.00 pts</text>
+    <text x="278" y="264" fill="#2B5E4E">37 / 37</text>
+    <text x="492" y="264">Pure Stdlib</text>
+  </g>
+  <g class="mono" font-size="11" fill="#7A756B">
+    <text x="64" y="283">Historical Best (5/5)</text>
+    <text x="278" y="283">Pytest Passed</text>
+    <text x="492" y="283">6 Files · 72.3 KiB</text>
+  </g>
+
+  <rect x="726" y="44" width="426" height="252" rx="12" fill="#FFFFFF" stroke="#E3DED3" stroke-width="1.1"/>
+  <path d="M744 66v10" stroke="#C85D3E" stroke-width="1.6"/>
+  <text x="754" y="75" class="mono" font-size="11" letter-spacing=".9" fill="#141413">6-SLOT CONFIRMED EVIDENCE LEDGER</text>
+  <path d="M744 89h390" fill="none" stroke="#E4DFD4" stroke-width="1.1"/>
+
+  <g stroke-width="1.1">
+    <rect x="744" y="104" width="124" height="76" rx="7" fill="#EEF5F1" stroke="#C1D8CD"/>
+    <rect x="877" y="104" width="124" height="76" rx="7" fill="#EEF5F1" stroke="#C1D8CD"/>
+    <rect x="1010" y="104" width="124" height="76" rx="7" fill="#F3F0E8" stroke="#DDD7CA"/>
+    <rect x="744" y="190" width="124" height="88" rx="7" fill="#F3F0E8" stroke="#DDD7CA"/>
+    <rect x="877" y="190" width="124" height="88" rx="7" fill="#EEF5F1" stroke="#C1D8CD"/>
+    <rect x="1010" y="190" width="124" height="88" rx="7" fill="#FBF0EC" stroke="#E8C4B6"/>
+  </g>
+  <g class="serif slot-title">
+    <text x="758" y="133">Signed Effects</text>
+    <text x="891" y="133">Null &amp; Power</text>
+    <text x="1024" y="133">Mechanisms</text>
+    <text x="758" y="220">Design Bounds</text>
+    <text x="891" y="220">Follow-up</text>
+    <text x="1024" y="220">
+      <tspan x="1024" y="220">Pending /</tspan>
+      <tspan x="1024" y="239" xml:lang="zh-Hans">[待核实]</tspan>
+    </text>
+  </g>
+  <g class="mono" font-size="10" fill="#55524C">
+    <text x="758" y="155" fill="#2B5E4E">−14.2%, 95% CI</text>
+    <text x="891" y="155" fill="#2B5E4E">p=0.56, ≥8.0%</text>
+    <text x="1024" y="155">grounded only</text>
+    <text x="758" y="258">nonrandomized</text>
+    <text x="891" y="258" fill="#2B5E4E">prospective close</text>
+    <text x="1024" y="258">77.5% isolated</text>
+  </g>
 </svg>
